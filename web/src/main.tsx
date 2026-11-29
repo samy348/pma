@@ -3,6 +3,12 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
 import './index.css';
 import { AppProvider } from './lib/store';
+import { AuthProvider, RequireAuth } from './lib/auth';
+import { DEMO } from './lib/api';
+import Login from './pages/Login';
+import PatientsApi from './pages/api/PatientsApi';
+import DossierApi from './pages/api/DossierApi';
+import StimulationApi from './pages/api/StimulationApi';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import Patients from './pages/Patients';
@@ -19,13 +25,16 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppProvider>
       <Router>
+        <AuthProvider>
         <Routes>
-          <Route element={<Layout />}>
+          <Route path="connexion" element={<Login />} />
+          <Route element={<RequireAuth><Layout /></RequireAuth>}>
             <Route index element={<Dashboard />} />
             <Route path="agenda" element={<Agenda />} />
-            <Route path="patients" element={<Patients />} />
-            <Route path="patients/:id" element={<PatientRecord />} />
-            <Route path="stimulation" element={<Stimulation />} />
+            {/* Écrans reliés à l'API (versions démo conservées pour l'aperçu autonome) */}
+            <Route path="patients" element={DEMO ? <Patients /> : <PatientsApi />} />
+            <Route path="patients/:id" element={DEMO ? <PatientRecord /> : <DossierApi />} />
+            <Route path="stimulation" element={DEMO ? <Stimulation /> : <StimulationApi />} />
             <Route path="bloc" element={<Bloc />} />
             <Route path="hcg" element={<Hcg />} />
             <Route path="grossesse" element={<Grossesse />} />
@@ -44,6 +53,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="*" element={<Dashboard />} />
           </Route>
         </Routes>
+        </AuthProvider>
       </Router>
     </AppProvider>
   </StrictMode>,

@@ -19,6 +19,8 @@ export interface WitnessRequest { step: string; detail: string; expected: string
 interface Ctx {
   dark: boolean; setDark: (v: boolean) => void;
   role: Role; setRole: (r: Role) => void; user: (typeof ROLES)[number];
+  /** Identité réelle (mode connecté à l'API) : remplace le profil de démonstration. */
+  setIdentity: (u: { name: string; title: string; role: Role } | null) => void;
   toast: (text: string, tone?: Toast['tone']) => void; toasts: Toast[];
   witness: WitnessRequest | null; requestWitness: (r: WitnessRequest) => void; closeWitness: () => void;
   log: WitnessEvent[]; addLog: (e: WitnessEvent) => void;
@@ -49,6 +51,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [couples, setCouples] = useState<Couple[]>(init.couples ?? seedCouples);
   const [embryos, setEmbryos] = useState<Embryo[]>(init.embryos ?? seedCohort.embryos);
   const [consents, setConsents] = useState<ConsentReminder[]>(init.consents ?? seedConsents);
+  const [identity, setIdentity] = useState<{ name: string; title: string; role: Role } | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [witness, setWitness] = useState<WitnessRequest | null>(null);
   const [log, setLog] = useState<WitnessEvent[]>(seedLog);
@@ -63,7 +66,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<Ctx>(() => ({
-    dark, setDark, role, setRole, user: ROLES.find((r) => r.id === role)!,
+    dark, setDark, role: identity?.role ?? role, setRole,
+    user: identity ? { id: identity.role, label: ROLES.find((r) => r.id === identity.role)!.label, name: identity.name, title: identity.title } : ROLES.find((r) => r.id === role)!,
+    setIdentity,
     toast, toasts,
     witness, requestWitness: setWitness, closeWitness: () => setWitness(null),
     log, addLog: (e) => setLog((l) => [e, ...l]),
@@ -73,7 +78,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     embryos, setFate: (id, fate) => setEmbryos((es) => es.map((e) => (e.id === id ? { ...e, fate } : e))), cohort: seedCohort,
     consents, setConsent: (coupleId, patch) => setConsents((cs) => cs.map((c) => (c.coupleId === coupleId ? { ...c, ...patch } : c))),
     resetDemo: () => { setCouples(seedCouples); setEmbryos(seedCohort.embryos); setConsents(seedConsents); setLog(seedLog); },
-  }), [dark, role, toasts, witness, log, couples, embryos, consents, toast]);
+  }), [dark, role, identity, toasts, witness, log, couples, embryos, consents, toast]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

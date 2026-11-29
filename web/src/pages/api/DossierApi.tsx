@@ -1,0 +1,161 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, LayoutDashboard, Stethoscope, Play } from 'lucide-react';
+import { api, type ApiConsultation, type ApiCycleDetail, type ApiDossier, type ApiVitals } from '../../lib/api';
+import { toCouple } from '../../lib/adapters';
+import { useAsync } from '../../lib/useAsync';
+import { useAuth } from '../../lib/auth';
+import { useApp } from '../../lib/store';
+import { partnerLabel, projectLabel, type Couple } from '../../data/mock';
+import { Alert, Badge, Button, Card, Field, Metric, Modal, Tabs, inputCls, cx } from '../../components/ui';
+import { CycleStepper, PatientBanner } from '../../components/patient';
+import { FollicleChart } from '../../components/charts';
+import { ConsultationsView, type Consult, type Vitals } from '../Consultations';
+
+const consentLabel: Record<string, string> = { PRISE_EN_CHARGE: 'Prise en charge', ICSI: 'ICSI', CONSERVATION: 'Conservation (annuel)', DEVENIR_EMBRYONS: 'Devenir des embryons', DON: 'Don de gamètes' };
+
+export default function DossierApi() {
+  const { id = '' } = useParams();
+  const [tab, setTab] = useState<'synthese' | 'consultations'>('synthese');
+  const { data: d, error, loading, reload } = useAsync(() => api.get<ApiDossier>(`/dossiers/${id}`), [id]);
+  const openCycle = d?.cycles?.find((c) => !c.closedAt);
+  const cycle = useAsync(() => (openCycle ? api.get<ApiCycleDetail>(`/cycles/${openCycle.id}`) : Promise.resolve(null)), [openCycle?.id]);
+
+  if (loading && !d) return <div className="py-20 text-center text-muted">Chargement du dossier…</div>;
+  if (error || !d) return <div className="py-20 text-center text-muted">{error ?? 'Dossier introuvable'} · <Link className="text-brand-600 underline" to="/patients">Retour à la liste</Link></div>;
+  const c = toCouple(d, cycle.data?.scans);
+
+  return (
+    <div className="space-y-4">
+      <Link to="/patients" className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-ink"><ArrowLeft size={13} />Patients & couples</Link>
+      <PatientBanner c={c} />
+      {openCycle && <Card bodyClass="py-3"><CycleStepper c={c} /></Card>}
+      <Tabs value={tab} onChange={setTab} items={[
+        { id: 'synthese', label: <span className="flex items-center gap-1"><LayoutDashboard size={13} />Synthèse</span> },
+        { id: 'consultations', label: <span className="flex items-center gap-1"><Stethoscope size={13} />Consultations</span> },
+      ]} />
+      {tab === 'synthese' && <Synthese d={d} c={c} cycle={cycle.data ?? null} onChanged={() => void reload()} />}
+      {tab === 'consultations' && <ConsultationsApi d={d} c={c} />}
+    </div>
+  );
+}
+
+function Synthese({ d, c, cycle, onChanged }: { d: ApiDossier; c: Couple; cycle: ApiCycleDetail | null; onChanged: () => void }) {
+  const [starting, setStarting] = useState(false);
+  const pending = (d.consents ?? []).filter((x) => x.status !== 'SIGNE');
+  return (
+    <div className="grid gap-4 xl:grid-cols-3">
+      <div className="space-y-4 xl:col-span-2">
+        {pending.map((x) => <Alert key={x.id ?? x.type} tone="warn" title={`Consentement à recueillir : ${consentLabel[x.type] ?? x.type}`} />)}
+        {cycle ? (
+          <Card title={`Cycle ${cycle.technique} #${cycle.attempt} · ${cycle.protocol}`} subtitle={`Démarré le ${new Date(cycle.startedAt).toLocaleDateString('fr-FR')}`}
+            actions={cycle.stage === 'STIMULATION' || cycle.stage === 'BILAN' ? <Link to={`/stimulation?cycle=${cycle.id}`}><Button size="sm" variant="primary">Ouvrir le monitoring</Button></Link> : undefined}>
+            {c.monitoring?.length ? <FollicleChart data={c.monitoring} height={210} /> : <p className="py-6 text-center text-sm text-muted">Aucune échographie saisie pour ce cycle.</p>}
+            {cycle.advice && <p className="mt-3 rounded-md bg-sunken p-2.5 text-xs"><b>Aide à la décision :</b> {cycle.advice.title}. {cycle.advice.detail}</p>}
+            {cycle.hcg.length > 0 && <p className="mt-2 text-xs"><b>β-hCG :</b> {cycle.hcgVerdict.label}{cycle.hcgVerdict.doublingH ? ` · doublement ${cycle.hcgVerdict.doublingH} h` : ''}</p>}
+          </Card>
+        ) : (
+          <Card title="Aucun cycle en cours">
+            <p className="text-sm text-muted">Démarrez un cycle pour saisir le monitoring, la ponction et le transfert.</p>
+            <Button variant="primary" className="mt-3" icon={<Play size={14} />} onClick={() => setStarting(true)}>Démarrer un cycle</Button>
+          </Card>
+        )}
+        <Card title="Historique des cycles">
+          {(d.cycles ?? []).length === 0 ? <p className="text-sm text-muted">Aucun cycle.</p> : (
+            <ul className="divide-y divide-line text-[13px]">
+              {d.cycles!.map((x) => (
+                <li key={x.id} className="flex items-center justify-between py-2">
+                  <span><b>#{x.attempt}</b> · {x.technique} · {x.protocol}</span>
+                  <span className="flex items-center gap-2 text-xs text-muted">{new Date(x.startedAt).toLocaleDateString('fr-FR')}<Badge tone={x.closedAt ? 'neutral' : 'info'}>{x.closedAt ? (x.outcome ?? 'Clos') : x.stage}</Badge></span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+      <div className="space-y-4">
+        <Card title="Identité & projet">
+          <dl className="space-y-2 text-[13px]">
+            <Row k="Dossier" v={<span className="num">{d.number}</span>} />
+            <Row k="Projet" v={projectLabel(c)} />
+            <Row k="Patiente" v={`${d.woman.firstName} ${d.woman.lastName} · ${c.woman.age} ans`} />
+            {d.woman.phone && <Row k="Téléphone" v={d.woman.phone} />}
+            {d.woman.idDocNo && <Row k={d.woman.idDocType ?? 'Pièce'} v={<span className="num">{d.woman.idDocNo}</span>} />}
+            {d.partner && <Row k={partnerLabel(c)} v={`${d.partner.firstName} ${d.partner.lastName} · ${c.partner?.age} ans`} />}
+            <Row k="Indication" v={d.indication ?? '—'} />
+            <Row k="Référent" v={d.referent?.name ?? '—'} />
+          </dl>
+        </Card>
+        <Card title="Bilan">
+          <div className="grid grid-cols-3 gap-2"><Metric label="AMH" value={d.amh ?? '—'} unit="ng/mL" /><Metric label="CFA" value={d.cfa ?? '—'} /><Metric label="IMC" value={d.bmi ?? '—'} /></div>
+        </Card>
+        <Card title="Consentements">
+          <ul className="space-y-1.5 text-[13px]">
+            {(d.consents ?? []).map((x) => <li key={x.id ?? x.type} className="flex justify-between"><span>{consentLabel[x.type] ?? x.type}</span><Badge tone={x.status === 'SIGNE' ? 'good' : 'warn'}>{x.status === 'SIGNE' ? 'Signé' : 'À recueillir'}</Badge></li>)}
+          </ul>
+        </Card>
+      </div>
+      {starting && <StartCycle dossierId={d.id} onClose={() => setStarting(false)} onDone={() => { setStarting(false); onChanged(); }} />}
+    </div>
+  );
+}
+const Row = ({ k, v }: { k: string; v: React.ReactNode }) => <div className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>;
+
+function StartCycle({ dossierId, onClose, onDone }: { dossierId: string; onClose: () => void; onDone: () => void }) {
+  const { toast } = useApp();
+  const [technique, setTechnique] = useState('ICSI');
+  const [protocol, setProtocol] = useState('Antagoniste');
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal open onClose={onClose} title="Démarrer un cycle"
+      footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" disabled={busy} onClick={async () => {
+        setBusy(true);
+        try { await api.post(`/dossiers/${dossierId}/cycles`, { technique, protocol }); toast('Cycle démarré'); onDone(); }
+        catch (e) { toast((e as Error).message, 'bad'); } finally { setBusy(false); }
+      }}>Démarrer</Button></>}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Technique"><select id="cy-tech" className={inputCls} value={technique} onChange={(e) => setTechnique(e.target.value)}>{['ICSI', 'FIV', 'TEC', 'IIU', 'FIV_DO', 'PRESERVATION'].map((t) => <option key={t} value={t}>{t.replace('_', '-')}</option>)}</select></Field>
+        <Field label="Protocole"><select id="cy-proto" className={inputCls} value={protocol} onChange={(e) => setProtocol(e.target.value)}>{['Antagoniste', 'Agoniste long', 'Agoniste court', 'Cycle naturel', 'Cycle substitué', 'Stimulation pauci-folliculaire'].map((t) => <option key={t}>{t}</option>)}</select></Field>
+      </div>
+    </Modal>
+  );
+}
+
+// ───────── Consultations via l'API ─────────
+function fromApi(x: ApiConsultation, d: ApiDossier): Consult {
+  return {
+    id: x.id, personId: x.patientId === d.woman.id ? 'woman' : 'partner', type: x.type, at: x.at, author: x.author.name, authorId: x.author.id,
+    motif: x.motif, history: x.history ?? undefined, vitals: (x.vitals ?? undefined) as Vitals | undefined, exam: x.exam ?? undefined,
+    conclusion: x.conclusion ?? undefined, plan: x.plan ?? undefined, nextVisit: x.nextVisitAt ?? undefined, status: x.status, signedAt: x.signedAt ?? undefined, amendsId: x.amendsId ?? undefined,
+  };
+}
+const clean = (v?: Vitals): ApiVitals | undefined => {
+  if (!v) return undefined;
+  const o = Object.fromEntries(Object.entries(v).filter(([, n]) => typeof n === 'number' && !Number.isNaN(n)));
+  return Object.keys(o).length ? (o as ApiVitals) : undefined;
+};
+const opt = (s?: string) => (s && s.trim() ? s : undefined);
+
+function ConsultationsApi({ d, c }: { d: ApiDossier; c: Couple }) {
+  const { me } = useAuth();
+  const { toast } = useApp();
+  const { data, loading, setData } = useAsync(() => api.get<ApiConsultation[]>(`/dossiers/${d.id}/consultations`), [d.id]);
+  const items = (data ?? []).map((x) => fromApi(x, d));
+  const upsert = (x: ApiConsultation) => { setData([x, ...(data ?? []).filter((y) => y.id !== x.id)]); return fromApi(x, d); };
+
+  return (
+    <div className={cx(loading && 'opacity-70')}>
+      <ConsultationsView couple={c} items={items} loading={loading} currentAuthor={me?.name ?? ''} currentAuthorId={me?.id}
+        onSave={async (x, isNew) => {
+          const body = { type: x.type, motif: x.motif, history: opt(x.history), vitals: clean(x.vitals), exam: opt(x.exam), conclusion: opt(x.conclusion), plan: opt(x.plan), nextVisitAt: x.nextVisit || undefined };
+          const saved = isNew
+            ? await api.post<ApiConsultation>(`/dossiers/${d.id}/consultations`, { ...body, patientId: x.personId === 'partner' ? d.partner!.id : d.woman.id })
+            : await api.patch<ApiConsultation>(`/consultations/${x.id}`, body);
+          toast(isNew ? 'Consultation enregistrée en brouillon' : 'Brouillon mis à jour');
+          return upsert(saved);
+        }}
+        onSign={async (x) => { upsert(await api.post<ApiConsultation>(`/consultations/${x.id}/sign`)); }}
+        onAmend={async (orig, text) => upsert(await api.post<ApiConsultation>(`/consultations/${orig.id}/amend`, { motif: text.slice(0, 120), conclusion: text }))} />
+    </div>
+  );
+}
