@@ -2,28 +2,34 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Navigate, useLocation } from 'react-router-dom';
 import { api, session, connection, DEMO, ApiError, type ApiRole, type Me } from './api';
 import { useApp, type Role } from './store';
+import { useT, type Lang } from '../i18n';
 
 const roleMap: Record<ApiRole, Role> = { MEDECIN: 'md', EMBRYOLOGISTE: 'emb', COORDINATRICE: 'nurse', ACCUEIL: 'desk', DIRECTION: 'dir', ADMIN: 'dir' };
-const roleTitle: Record<ApiRole, string> = { MEDECIN: 'Médecin', EMBRYOLOGISTE: 'Embryologiste', COORDINATRICE: 'Coordinatrice', ACCUEIL: 'Accueil', DIRECTION: 'Direction', ADMIN: 'Administrateur' };
 
-interface AuthCtx { me: Me | null; loading: boolean; unreachable: boolean; login: (email: string, password: string) => Promise<void>; logout: () => void }
+interface AuthCtx { me: Me | null; loading: boolean; unreachable: boolean; login: (email: string, password: string, preferredLang?: Lang) => Promise<void>; logout: () => void; changeLang: (l: Lang) => void }
 const Ctx = createContext<AuthCtx | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { setIdentity, toast } = useApp();
+  const { setLang, t } = useT();
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(!DEMO && !!session.token);
   const [unreachable, setUnreachable] = useState(false);
 
   const apply = useCallback((m: Me | null) => {
     setMe(m);
-    setIdentity(m ? { name: m.name, title: `${roleTitle[m.role]} · ${m.clinic.name}`, role: roleMap[m.role] } : null);
-  }, [setIdentity]);
+    if (m?.locale === 'fr' || m?.locale === 'ht') setLang(m.locale);
+  }, [setLang]);
+
+  // Identité affichée (rôle traduit dans la langue courante)
+  useEffect(() => {
+    setIdentity(me ? { name: me.name, title: `${t(`role.${me.role}`)} · ${me.clinic.name}`, role: roleMap[me.role] } : null);
+  }, [me, t, setIdentity]);
 
   const logout = useCallback(() => { session.set(null); apply(null); }, [apply]);
 
   useEffect(() => {
-    session.onUnauthorized(() => { session.set(null); apply(null); toast('Session expirée : reconnectez-vous', 'info'); });
+    session.onUnauthorized(() => { session.set(null); apply(null); toast(t('login.expired'), 'info'); });
     if (DEMO || !session.token) return;
     let cancelled = false;
     const check = () => api.get<Me>('/auth/me')
@@ -37,15 +43,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void check();
     const unsub = connection.subscribe((s) => { if (s === 'online' && !cancelled) void check(); });
     return () => { cancelled = true; unsub(); };
-  }, [apply, logout, toast]);
+  }, [apply, logout, toast, t]);
 
-  const login = async (email: string, password: string) => {
+  /** preferredLang : langue choisie explicitement sur l'écran de connexion, enregistrée sur le compte. */
+  const login = async (email: string, password: string, preferredLang?: Lang) => {
     const r = await api.post<{ token: string }>('/auth/login', { email, password });
     session.set(r.token);
-    apply(await api.get<Me>('/auth/me'));
+    let m = await api.get<Me>('/auth/me');
+    if (preferredLang && preferredLang !== m.locale) {
+      await api.patch('/auth/me', { locale: preferredLang }).catch(() => {});
+      m = { ...m, locale: preferredLang };
+    }
+    apply(m);
   };
 
-  return <Ctx.Provider value={{ me, loading, unreachable, login, logout }}>{children}</Ctx.Provider>;
+  /** Langue de l'interface : appliquée tout de suite, enregistrée sur le compte (retrouvée sur tous les postes). */
+  const changeLang = useCallback((l: Lang) => {
+    setLang(l);
+    if (me && !DEMO) { api.patch('/auth/me', { locale: l }).then(() => setMe({ ...me, locale: l })).catch(() => {}); }
+  }, [me, setLang]);
+
+  return <Ctx.Provider value={{ me, loading, unreachable, login, logout, changeLang }}>{children}</Ctx.Provider>;
 }
 
 export const useAuth = () => {
@@ -57,6 +75,7 @@ export const useAuth = () => {
 /** Protège les écrans : redirige vers la connexion hors mode démo. */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { me, loading, unreachable } = useAuth();
+  const { t } = useT();
   const loc = useLocation();
   useEffect(() => {
     if (!unreachable) return;
@@ -66,11 +85,11 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (DEMO) return <>{children}</>;
   if (loading && unreachable) return (
     <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-      <div className="text-lg font-semibold">Serveur de la clinique injoignable</div>
-      <p className="max-w-md text-sm text-muted">Votre session est conservée. La connexion sera rétablie automatiquement dès que le réseau reviendra.</p>
+      <div className="text-lg font-semibold">{t('net.unreachableTitle')}</div>
+      <p className="max-w-md text-sm text-muted">{t('net.unreachableText')}</p>
     </div>
   );
-  if (loading) return <div className="flex h-full items-center justify-center text-muted">Chargement…</div>;
+  if (loading) return <div className="flex h-full items-center justify-center text-muted">{t('common.loading')}</div>;
   if (!me) return <Navigate to="/connexion" replace state={{ from: loc.pathname }} />;
   return <>{children}</>;
 }
