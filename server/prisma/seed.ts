@@ -86,6 +86,12 @@ async function main() {
     { clinicId: clinic.id, code: 'CRY-24-0002', dossierId: d3.id, type: 'EMBRYON', detail: 'Blasto J6 3BB', frozenAt: d(-200), tankId: t1.id, canister: 'A3', cane: '02', position: 2 },
   ] });
   await prisma.consent.create({ data: { clinicId: clinic.id, dossierId: d3.id, type: 'CONSERVATION', dueAt: d(10) } });
+  // Rose-Marie Dorval : 2 blastocystes vitrifiés il y a un an, relance annuelle échue
+  await prisma.straw.createMany({ data: [
+    { clinicId: clinic.id, code: 'CRY-25-0101', dossierId: d2.id, type: 'EMBRYON', detail: 'Blasto J5 4AB', frozenAt: d(-370), tankId: t1.id, canister: 'A1', cane: '01', position: 1 },
+    { clinicId: clinic.id, code: 'CRY-25-0102', dossierId: d2.id, type: 'EMBRYON', detail: 'Blasto J5 3BB', frozenAt: d(-370), tankId: t1.id, canister: 'A1', cane: '01', position: 2 },
+  ] });
+  await prisma.consent.create({ data: { clinicId: clinic.id, dossierId: d2.id, type: 'CONSERVATION', dueAt: d(-5) } });
 
   // Agenda du jour (heure de Port-au-Prince)
   await prisma.appointment.createMany({ data: [

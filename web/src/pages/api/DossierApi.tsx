@@ -89,7 +89,7 @@ function Synthese({ d, c, cycle, onChanged }: { d: ApiDossier; c: Couple; cycle:
         <Card title="Bilan">
           <div className="grid grid-cols-3 gap-2"><Metric label="AMH" value={d.amh ?? '—'} unit="ng/mL" /><Metric label="CFA" value={d.cfa ?? '—'} /><Metric label="IMC" value={d.bmi ?? '—'} /></div>
         </Card>
-        <Card title="Consentements">
+        <Card title="Consentements" actions={<Link to="/admin/consentements" className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300">Gérer</Link>}>
           <ul className="space-y-1.5 text-[13px]">
             {(d.consents ?? []).map((x) => <li key={x.id ?? x.type} className="flex justify-between"><span>{consentLabel[x.type] ?? x.type}</span><Badge tone={x.status === 'SIGNE' ? 'good' : 'warn'}>{x.status === 'SIGNE' ? 'Signé' : 'À recueillir'}</Badge></li>)}
           </ul>
