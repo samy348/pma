@@ -67,3 +67,10 @@ createRoot(document.getElementById('root')!).render(
     </AppProvider>
   </StrictMode>,
 );
+
+// Application installable et disponible pendant une coupure réseau (fichiers de l'application seulement).
+// Le navigateur n'autorise le service worker qu'en HTTPS ou sur localhost : sur le réseau de la clinique,
+// servir l'application en HTTPS (voir docs/deploiement.md).
+if (import.meta.env.PROD && !DEMO && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+}

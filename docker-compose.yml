@@ -1,5 +1,7 @@
-# Déploiement mono-serveur : base PostgreSQL + API.
-# Usage : cp server/.env.example .env  (remplir les valeurs), puis  docker compose up -d
+# Déploiement sur le serveur de la clinique : base PostgreSQL + API + sauvegardes chiffrées.
+#
+#   cp deploy/env.example .env       puis renseigner les valeurs (voir docs/deploiement.md)
+#   docker compose up -d
 services:
   db:
     image: postgres:16
@@ -24,9 +26,45 @@ services:
     environment:
       DATABASE_URL: postgresql://artis:${DB_PASSWORD}@db:5432/artis?schema=public
       JWT_SECRET: ${JWT_SECRET:?définir JWT_SECRET}
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      CORS_ORIGIN: https://${ARTIS_HOST:-artis.clinique.lan}
+      BACKUP_DIR: /backups
+    volumes:
+      - backups:/backups:ro          # lecture seule : l'API affiche l'état des sauvegardes
+    # Pas de port publié : l'API n'est joignable qu'à travers le serveur web (HTTPS)
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      ARTIS_HOST: ${ARTIS_HOST:-artis.clinique.lan}
     ports:
-      - "3000:3000"
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data              # certificats (dont l'autorité interne à installer sur les postes)
+
+  backup:
+    build:
+      context: ./server
+      dockerfile: backup/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://artis:${DB_PASSWORD}@db:5432/artis
+      BACKUP_DIR: /backups
+      AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:?définir BACKUP_AGE_RECIPIENT (clé publique age)}
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+      RCLONE_REMOTE: ${RCLONE_REMOTE:-}
+      TZ: America/Port-au-Prince
+    volumes:
+      - backups:/backups
+      - ./deploy/rclone:/root/.config/rclone:ro   # configuration rclone (copie hors site), facultative
 
 volumes:
   pgdata:
+  backups:
+  caddy_data:
