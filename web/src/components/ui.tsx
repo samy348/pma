@@ -1,4 +1,4 @@
-import { type ReactNode, type ButtonHTMLAttributes, useEffect } from 'react';
+import { type ReactNode, type ButtonHTMLAttributes, useEffect, useId } from 'react';
 import { AlertTriangle, Info, ShieldAlert, CheckCircle2, X } from 'lucide-react';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -185,7 +185,21 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
-export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+/**
+ * Champ de formulaire. Pour un groupe de boutons (onglets, choix multiples), passer `group` :
+ * une balise <label> rattacherait sinon son texte au premier bouton (mauvaise annonce par les lecteurs d'écran).
+ */
+export function Field({ label, children, hint, group }: { label: string; children: ReactNode; hint?: string; group?: boolean }) {
+  const id = useId();
+  if (group) {
+    return (
+      <div role="group" aria-labelledby={id} className="block">
+        <span id={id} className="mb-1 block text-xs font-semibold text-muted">{label}</span>
+        {children}
+        {hint && <span className="mt-1 block text-[11px] text-muted">{hint}</span>}
+      </div>
+    );
+  }
   return (
     <label className="block">
       <span className="mb-1 block text-xs font-semibold text-muted">{label}</span>

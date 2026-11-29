@@ -116,7 +116,7 @@ function NewFile({ open, onClose, onCreate }: { open: boolean; onClose: () => vo
         onClose();
       }}>Créer le dossier</Button></>}>
       <div className="space-y-4">
-        <Field label="Type de projet parental">
+        <Field label="Type de projet parental" group>
           <Tabs value={f.project} onChange={(v) => setF({ ...f, project: v })} items={[{ id: 'couple', label: 'Couple' }, { id: 'couple-femmes', label: 'Couple de femmes' }, { id: 'solo', label: 'Femme seule' }]} />
         </Field>
         <div className="grid gap-3 sm:grid-cols-3">
