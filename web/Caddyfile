@@ -1,0 +1,28 @@
+# Sert l'interface et relaie /api vers le serveur d'API, en HTTPS.
+#   ARTIS_HOST = nom du serveur sur le réseau de la clinique (ex. artis.clinique.lan) ou nom de domaine public.
+#   Réseau local : certificat émis par l'autorité interne de Caddy (« tls internal ») ; installer une fois
+#   son certificat racine sur chaque poste (voir docs/deploiement.md). Domaine public : retirer la ligne tls.
+{$ARTIS_HOST:artis.clinique.lan} {
+	tls internal
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		root * /srv
+		# Le service worker et la page ne doivent pas rester en cache navigateur (mises à jour)
+		@nocache path /sw.js /index.html /
+		header @nocache Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		X-Frame-Options "DENY"
+	}
+}

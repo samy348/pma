@@ -36,7 +36,7 @@ Pour un serveur d'API sur une autre adresse : `VITE_API_URL=https://api.exemple.
 
 Comptes de démo (mot de passe `Demo-Artis-2026`) : `admin@demo.ht`, `medecin@demo.ht`, `embryo@demo.ht`, `coord@demo.ht`, `accueil@demo.ht`, `direction@demo.ht`.
 
-Tests (56, sur une vraie base `artis_test` réinitialisée à chaque lancement) :
+Tests (63, sur une vraie base `artis_test` réinitialisée à chaque lancement) :
 
 ```bash
 cd server && npm test
@@ -67,21 +67,25 @@ cd server && npm test
 - Validation stricte de toutes les entrées (Zod).
 - Aucune donnée de santé ni aucun jeton dans les journaux techniques.
 
-## Déploiement
+## Déploiement en clinique
+
+Serveur installé sur place (le travail continue sans Internet), interface servie en **HTTPS** sur le réseau local, **sauvegardes quotidiennes chiffrées** (clé publique `age`, la clé privée reste chez la direction) avec copie hors site facultative. Guide pas à pas : **[docs/deploiement.md](docs/deploiement.md)**.
 
 ```bash
-cp server/.env.example .env   # DB_PASSWORD, JWT_SECRET, CORS_ORIGIN
-docker compose up -d          # PostgreSQL + API ; migrations appliquées au démarrage
+cp deploy/env.example .env    # ARTIS_HOST, DB_PASSWORD, JWT_SECRET, BACKUP_AGE_RECIPIENT…
+docker compose up -d --build  # base + API + interface HTTPS (Caddy) + sauvegardes
 ```
+
+**Résilience réseau** : nouvelles tentatives automatiques avec clé anti-doublon (un paiement ou une consultation rejoués ne sont enregistrés qu'une fois) ; bandeau en cas de coupure ; session conservée ; application disponible au rechargement (fichiers en cache, **jamais les données de santé**).
 
 ## Feuille de route
 
 1. **Relier les modules restants** : grossesse & relais, staff RCP, andrologie, biopsie PGT, AMP-vigilance, statistiques, portail patient.
 2. **Faire valider le délai de réflexion et les règles de conservation** par un juriste au regard du droit haïtien (le délai est réglable par clinique).
-3. **Mode hors ligne** : file d'attente locale et synchronisation. Indispensable avec les coupures de courant et d'Internet ; à concevoir tôt.
+3. **Mode hors ligne complet** (saisies différées pendant une longue coupure du réseau local) : à envisager après retour d'expérience ; le serveur sur place couvre déjà les coupures d'Internet.
 4. **Langues** : français et créole haïtien (interface et portail patient), anglais pour l'export.
 5. **Portail patient et notifications** : SMS / WhatsApp pour les rappels d'injection et de rendez-vous.
-6. **Sauvegardes chiffrées** hors site et plan de reprise ; serveur local dans la clinique + copie cloud si la connexion est instable.
+6. **Valider la construction Docker** et l'installation complète sur le premier serveur de clinique.
 7. **Exploitation commerciale** : création de clinique en libre-service, abonnements, sauvegardes par établissement.
 8. **Conformité** : cadre du MSPP (Ministère de la Santé publique et de la Population) et règles locales de protection des données, à valider avec un juriste haïtien. Le marquage CE n'est requis que pour une vente dans l'Union européenne.
 

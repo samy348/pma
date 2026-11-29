@@ -7,6 +7,9 @@ import { audit } from '../lib/audit.js';
 import { badRequest, conflict, notFound, parse } from '../lib/errors.js';
 import { nextNumber } from '../lib/numbering.js';
 import { clinicTz, dayRange, localYmd } from '../lib/time.js';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { env } from '../env.js';
 
 const dossierOf = async (clinicId: string, id: string) => {
   const d = await prisma.dossier.findFirst({ where: { id, clinicId } });
@@ -193,8 +196,28 @@ export async function billingRoutes(app: FastifyInstance) {
   });
 }
 
+// ───────────── État du système ─────────────
+const BACKUP_MAX_AGE_H = 26;
+export async function backupStatus() {
+  const dir = process.env.BACKUP_DIR ?? env.BACKUP_DIR;
+  if (!dir) return { status: 'non_configure' as const, message: 'Sauvegardes non configurées sur ce serveur' };
+  try {
+    const raw = JSON.parse(await readFile(path.join(dir, 'last-backup.json'), 'utf8')) as { at: string; file: string; sizeBytes: number; encryption: string; offsite: string };
+    const ageHours = Math.round(((Date.now() - new Date(raw.at).getTime()) / 3_600_000) * 10) / 10;
+    return { status: ageHours <= BACKUP_MAX_AGE_H ? ('ok' as const) : ('en_retard' as const), ageHours, ...raw };
+  } catch {
+    return { status: 'aucune' as const, message: 'Aucune sauvegarde trouvée' };
+  }
+}
+
 // ───────────── Audit & tableau de bord ─────────────
 export async function adminRoutes(app: FastifyInstance) {
+  /** État technique : base, version, dernière sauvegarde. */
+  app.get('/system/status', guard(app, R.direction), async () => {
+    const [{ size }] = await prisma.$queryRaw<{ size: bigint }[]>`SELECT pg_database_size(current_database()) AS size`;
+    return { version: env.APP_VERSION, database: { ok: true, sizeBytes: Number(size) }, backup: await backupStatus(), serverTime: new Date().toISOString() };
+  });
+
   app.get('/audit', guard(app, R.direction), async (req) => {
     const f = parse(z.object({ entity: z.string().optional(), entityId: z.string().optional(), userId: z.string().optional() }), req.query);
     const rows = await prisma.auditLog.findMany({ where: { clinicId: req.user.clinicId, ...f }, orderBy: { at: 'desc' }, take: 500 });
@@ -216,6 +239,7 @@ export async function adminRoutes(app: FastifyInstance) {
       prisma.cycle.count({ where: { clinicId, closedAt: null, stage: 'ATTENTE_HCG' } }),
     ]);
     const canSeeMoney = ['ACCUEIL', 'DIRECTION', 'ADMIN'].includes(req.user.role);
+    const backup = ['DIRECTION', 'ADMIN'].includes(req.user.role) ? await backupStatus() : null;
     let revenueToday: Record<string, number> | null = null;
     let unpaidInvoices: number | null = null;
     if (canSeeMoney) {
@@ -232,7 +256,7 @@ export async function adminRoutes(app: FastifyInstance) {
       consentsDue, witnessDiscordancesToday: discord, hcgWaiting,
       tankAlerts: tanks.filter((t) => !t.readings[0] || t.readings[0].ln2Pct < 30).map((t) => ({ code: t.code, name: t.name, ln2Pct: t.readings[0]?.ln2Pct ?? null })),
       stimulations: stims.map((c) => ({ cycleId: c.id, dossierId: c.dossier.id, patient: `${c.dossier.woman.firstName} ${c.dossier.woman.lastName}`, technique: c.technique, day: c.scans[0]?.day ?? null, e2: c.scans[0]?.e2 ?? null, follicles17: c.scans[0] ? [...c.scans[0].right, ...c.scans[0].left].filter((d) => d >= 17).length : 0 })),
-      revenueToday, unpaidInvoices,
+      revenueToday, unpaidInvoices, backup,
     };
   });
 }

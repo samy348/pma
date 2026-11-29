@@ -6,3 +6,4 @@ dist-single/
 .env.*
 !.env.example
 coverage/
+deploy/rclone/rclone.conf

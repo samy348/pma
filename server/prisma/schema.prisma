@@ -618,3 +618,19 @@ model Payment {
   reference String?
   paidAt    DateTime      @default(now())
 }
+
+/// Anti-doublon : une requête rejouée avec la même clé (Idempotency-Key) renvoie la réponse d'origine.
+/// Conservé 48 h, puis purgé.
+model IdempotencyRecord {
+  id         String   @id @default(cuid())
+  userId     String
+  key        String
+  method     String
+  url        String
+  statusCode Int
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([createdAt])
+}

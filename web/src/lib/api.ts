@@ -21,16 +21,56 @@ export const session = {
   onUnauthorized(fn: () => void) { onUnauthorized = fn; },
 };
 
+// ───────── État de la connexion au serveur ─────────
+type ConnState = 'online' | 'offline';
+let conn: ConnState = 'online';
+const listeners = new Set<(s: ConnState) => void>();
+const setConn = (s: ConnState) => { if (s !== conn) { conn = s; listeners.forEach((l) => l(s)); } };
+export const connection = {
+  get state() { return conn; },
+  subscribe(fn: (s: ConnState) => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
+  /** Vérifie si le serveur répond (toute réponse HTTP, même 401, prouve qu'il est joignable). */
+  async ping() {
+    try {
+      const r = await fetch(BASE + '/auth/me', { headers: token ? { authorization: `Bearer ${token}` } : {} });
+      setConn(gatewayDown(r) ? 'offline' : 'online');
+    } catch { setConn('offline'); }
+  },
+};
+
+/** Clé anti-doublon. crypto.getRandomValues fonctionne aussi sur un réseau local en http (contrairement à randomUUID). */
+function newKey() {
+  const b = new Uint8Array(18);
+  crypto.getRandomValues(b);
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+}
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const RETRIES = [1000, 2000, 4000];
+/** 502/503/504, ou toute erreur 5xx qui n'est pas une réponse JSON de l'API (l'API répond toujours en JSON). */
+const gatewayDown = (r: Response) => [502, 503, 504].includes(r.status) || (r.status >= 500 && !(r.headers.get('content-type') ?? '').includes('application/json'));
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(BASE + path, {
-      method,
-      headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new ApiError(0, 'Serveur injoignable : vérifiez la connexion');
+  const mutating = method !== 'GET';
+  // Même clé pour toutes les tentatives : si la 1re est arrivée au serveur mais que la réponse s'est perdue,
+  // le serveur renvoie la réponse d'origine au lieu d'enregistrer deux fois (paiement, consultation…).
+  const key = mutating ? newKey() : undefined;
+  let res: Response | undefined;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(BASE + path, {
+        method,
+        headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}), ...(key ? { 'idempotency-key': key } : {}) },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+      // Le relais (nginx, serveur de fichiers…) répond mais l'API derrière lui est injoignable
+      if (gatewayDown(res)) throw new Error('gateway');
+      setConn('online');
+      break;
+    } catch {
+      setConn('offline');
+      if (attempt >= RETRIES.length) throw new ApiError(0, 'Serveur injoignable : vérifiez le réseau de la clinique. Votre saisie est conservée à l’écran, réessayez dans un instant.');
+      await sleep(RETRIES[attempt]);
+    }
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
@@ -113,6 +153,7 @@ export interface ApiDashboard {
   tankAlerts: { code: string; name: string; ln2Pct: number | null }[];
   stimulations: { cycleId: string; dossierId: string; patient: string; technique: string; day: number | null; e2: number | null; follicles17: number }[];
   revenueToday: Record<string, number> | null; unpaidInvoices: number | null;
+  backup: { status: 'ok' | 'en_retard' | 'aucune' | 'non_configure'; ageHours?: number; at?: string; offsite?: string; message?: string } | null;
 }
 
 // ───────── Traçabilité : témoin, cryobanque, consentements ─────────

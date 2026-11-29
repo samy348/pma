@@ -88,6 +88,12 @@ export default function DashboardApi() {
         <Button size="sm" icon={<RefreshCw size={13} />} onClick={() => { void dash.reload(); void appts.reload(); }}>Actualiser</Button>
       </div>
 
+      {d.backup && d.backup.status !== 'ok' && (
+        <Alert tone="bad" title={d.backup.status === 'en_retard' ? `Dernière sauvegarde il y a ${Math.round(d.backup.ageHours ?? 0)} heures` : d.backup.status === 'aucune' ? 'Aucune sauvegarde n’a encore été réalisée' : 'Sauvegardes non configurées sur ce serveur'}>
+          Vérifier le service de sauvegarde (voir le guide de déploiement). Sans sauvegarde récente, une panne du serveur peut entraîner la perte des dossiers.
+        </Alert>
+      )}
+      {d.backup?.status === 'ok' && d.backup.offsite && d.backup.offsite !== 'ok' && <Alert tone="warn" title="Copie hors site des sauvegardes non effectuée">{d.backup.offsite} · la sauvegarde locale est à jour.</Alert>}
       {d.witnessDiscordancesToday > 0 && <Alert tone="bad" title={`${d.witnessDiscordancesToday} discordance(s) au témoin électronique aujourd'hui`} action={<Button size="sm" onClick={() => navigate('/labo/temoin')}>Voir <ArrowRight size={13} /></Button>} />}
       {d.tankAlerts.map((t) => <Alert key={t.code} tone="warn" title={`${t.name} (${t.code}) : ${t.ln2Pct === null ? 'aucun relevé' : `azote ${t.ln2Pct} %`}`}>Vérifier et programmer un remplissage.</Alert>)}
 
