@@ -29,7 +29,7 @@ const nav: { section: string; items: NavItem[] }[] = [
     { to: '/bloc', label: 'Bloc : ponction & transfert', icon: <Syringe size={16} />, roles: ['md', 'emb', 'nurse', 'dir'] },
     { to: '/hcg', label: 'Suivi β-hCG', icon: <HeartPulse size={16} />, roles: ['md', 'nurse', 'dir'] },
     { to: '/grossesse', label: 'Grossesse & relais', icon: <Baby size={16} />, roles: ['md', 'nurse', 'dir'] },
-    { to: '/staff', label: 'Staff RCP', icon: <UsersRound size={16} />, roles: ['md', 'emb', 'dir'] },
+    { to: '/staff', label: 'Staff RCP', icon: <UsersRound size={16} />, roles: ['md', 'emb', 'nurse', 'dir'] },
   ] },
   { section: 'Laboratoire', items: [
     { to: '/labo/embryologie', label: 'Embryologie', icon: <Microscope size={16} />, roles: ['md', 'emb', 'dir'] },
@@ -207,7 +207,7 @@ function Toasts() {
 }
 
 /** Écrans déjà reliés à l'API. */
-const CONNECTED = ['/patients', '/stimulation', '/agenda', '/admin/facturation', '/admin/consentements', '/labo/cryobanque', '/bloc', '/hcg', '/labo/embryologie', '/labo/temoin', '/grossesse', '/labo/andrologie', '/admin/vigilance', '/admin/registre'];
+const CONNECTED = ['/patients', '/stimulation', '/agenda', '/admin/facturation', '/admin/consentements', '/labo/cryobanque', '/bloc', '/hcg', '/labo/embryologie', '/labo/temoin', '/grossesse', '/labo/andrologie', '/admin/vigilance', '/admin/registre','/staff'];
 
 export default function Layout() {
   const { dark, setDark, requestWitness } = useApp();

@@ -22,6 +22,7 @@ import TemoinApi from './pages/api/TemoinApi';
 import GrossesseApi from './pages/api/GrossesseApi';
 import AndrologieApi from './pages/api/AndrologieApi';
 import VigilanceApi from './pages/api/VigilanceApi';
+import StaffApi from './pages/api/StaffApi';
 import StatsApi from './pages/api/StatsApi';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
@@ -53,7 +54,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="bloc" element={DEMO ? <Bloc /> : <BlocApi />} />
             <Route path="hcg" element={DEMO ? <Hcg /> : <HcgApi />} />
             <Route path="grossesse" element={DEMO ? <Grossesse /> : <GrossesseApi />} />
-            <Route path="staff" element={<Staff />} />
+            <Route path="staff" element={DEMO ? <Staff /> : <StaffApi />} />
             <Route path="labo/embryologie" element={DEMO ? <Embryology /> : <EmbryologieApi />} />
             <Route path="labo/andrologie" element={DEMO ? <Andrology /> : <AndrologieApi />} />
             <Route path="labo/pgt" element={<Pgt />} />
