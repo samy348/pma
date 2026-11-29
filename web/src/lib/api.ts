@@ -114,3 +114,24 @@ export interface ApiDashboard {
   stimulations: { cycleId: string; dossierId: string; patient: string; technique: string; day: number | null; e2: number | null; follicles17: number }[];
   revenueToday: Record<string, number> | null; unpaidInvoices: number | null;
 }
+
+// ───────── Traçabilité : témoin, cryobanque, consentements ─────────
+export interface ApiWitness { id: string; ok: boolean; witnessVerified: boolean; step: string; at: string }
+export type StrawType = 'EMBRYON' | 'OVOCYTE' | 'SPERME' | 'TISSU';
+export type StrawStatus = 'STOCKEE' | 'DECONGELEE' | 'DETRUITE' | 'TRANSFEREE';
+export interface ApiTank { id: string; code: string; name: string; model?: string | null; content?: string | null; capacity: number; status: 'ACTIVE' | 'QUARANTAINE' | 'SECOURS' | 'HORS_SERVICE'; used: number; last: { at: string; tempC: string; ln2Pct: number } | null; stale: boolean; alert: boolean }
+export interface ApiStraw {
+  id: string; code: string; type: StrawType; detail?: string | null; frozenAt: string; canister: string; cane: string; position: number; status: StrawStatus;
+  tank: { id: string; code: string; name: string };
+  dossier: { id: string; number: string; woman: { firstName: string; lastName: string }; partner?: { firstName: string } | null };
+  conservation: string | null;
+}
+export type ConsentType = 'PRISE_EN_CHARGE' | 'ICSI' | 'CONSERVATION' | 'DEVENIR_EMBRYONS' | 'DON';
+export type ConsentDecision = 'MAINTIEN_PROJET' | 'DON_COUPLE' | 'DON_RECHERCHE' | 'ARRET_CONSERVATION';
+export interface ApiConsent {
+  id: string; type: ConsentType; status: 'A_RECUEILLIR' | 'ENVOYE' | 'SIGNE' | 'EXPIRE' | 'REFUSE'; effectiveStatus: string;
+  decision?: ConsentDecision | null; dueAt?: string | null; notBefore?: string | null; sentAt?: string | null; channel?: string | null;
+  signedAt?: string | null; signers: string[]; refusedReason?: string | null; confirmsId?: string | null; createdAt: string;
+  dossier: { id: string; number: string; womanId: string; partnerId?: string | null; woman: { id: string; firstName: string; lastName: string }; partner?: { id: string; firstName: string; lastName: string } | null };
+}
+export interface ApiRegistryRow { dossierId: string; number: string; patient: string; straws: Partial<Record<StrawType, number>>; frozenSince: string | null; pendingConsentId: string | null; status: string; dueAt: string | null; decision: ConsentDecision | null; decisionLabel: string | null }

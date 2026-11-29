@@ -19,6 +19,8 @@ model Clinic {
   currency  Currency @default(HTG)
   timezone  String   @default("America/Port-au-Prince")
   locale    String   @default("fr-HT")
+  /// Délai de réflexion (jours) avant confirmation d'un arrêt de conservation ou d'un don. À fixer selon le cadre légal applicable.
+  reflectionDays Int  @default(90)
   address   String?
   phone     String?
   createdAt DateTime @default(now())
@@ -405,6 +407,13 @@ enum ConsentType {
   DON
 }
 
+enum ConsentDecision {
+  MAINTIEN_PROJET
+  DON_COUPLE
+  DON_RECHERCHE
+  ARRET_CONSERVATION
+}
+
 enum ConsentStatus {
   A_RECUEILLIR
   ENVOYE
@@ -421,10 +430,23 @@ model Consent {
   dossier   Dossier       @relation(fields: [dossierId], references: [id])
   type      ConsentType
   status    ConsentStatus @default(A_RECUEILLIR)
+  /// Décision sur le devenir des gamètes / embryons (consentements CONSERVATION et DEVENIR_EMBRYONS)
+  decision  ConsentDecision?
+  /// Commentaire libre
   choice    String?
   dueAt     DateTime?
+  /// Signature impossible avant cette date (délai de réflexion)
+  notBefore DateTime?
+  sentAt    DateTime?
+  channel   String?
   signedAt  DateTime?
   signers   String[]
+  signerIds String[]
+  refusedReason String?
+  /// Confirmation d'une décision antérieure (après délai de réflexion)
+  confirmsId String?
+  confirms   Consent?  @relation("confirmation", fields: [confirmsId], references: [id])
+  confirmations Consent[] @relation("confirmation")
   createdAt DateTime      @default(now())
 
   @@index([clinicId, status, dueAt])
@@ -484,6 +506,8 @@ model WitnessEvent {
   operator   User     @relation("operator", fields: [operatorId], references: [id])
   witnessId  String?
   witness    User?    @relation("witness", fields: [witnessId], references: [id])
+  /// Vrai si le témoin s'est authentifié (mot de passe) au moment du contrôle
+  witnessVerified Boolean @default(false)
   at         DateTime @default(now())
 
   @@index([clinicId, at])

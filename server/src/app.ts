@@ -12,7 +12,8 @@ import { HttpError } from './lib/errors.js';
 import { authRoutes, dossierRoutes, patientRoutes, userRoutes } from './routes/core.js';
 import { consultationRoutes } from './routes/consultations.js';
 import { cycleRoutes } from './routes/cycles.js';
-import { adminRoutes, appointmentRoutes, billingRoutes, consentRoutes, cryoRoutes, witnessRoutes } from './routes/operations.js';
+import { adminRoutes, appointmentRoutes, billingRoutes } from './routes/operations.js';
+import { consentRoutes, cryoRoutes, witnessRoutes } from './routes/traceability.js';
 
 export async function buildApp() {
   const app = Fastify({
