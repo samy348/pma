@@ -7,7 +7,7 @@ web/      interface React + TypeScript + Tailwind (20 écrans, données de démo
 server/   API Node.js + Fastify + Prisma + PostgreSQL
 ```
 
-**Modules reliés à l'API** : connexion, patients & dossiers (création comprise), consultations (brouillon, signature, avenant), démarrage de cycle, monitoring de stimulation et déclenchement.
+**Modules reliés à l'API** : connexion, tableau de bord (adapté au rôle), agenda, patients & dossiers (création comprise), consultations (brouillon, signature, avenant), démarrage de cycle, monitoring de stimulation et déclenchement, facturation (grille tarifaire, encaissement, reçu, caisse du jour).
 Les autres écrans affichent encore des données de démonstration, avec un bandeau qui le signale.
 
 ## Démarrage en local
@@ -34,13 +34,13 @@ Pour un serveur d'API sur une autre adresse : `VITE_API_URL=https://api.exemple.
 
 Comptes de démo (mot de passe `Demo-Artis-2026`) : `admin@demo.ht`, `medecin@demo.ht`, `embryo@demo.ht`, `coord@demo.ht`, `accueil@demo.ht`, `direction@demo.ht`.
 
-Tests (sur une vraie base `artis_test`, réinitialisée à chaque lancement) :
+Tests (36, sur une vraie base `artis_test` réinitialisée à chaque lancement) :
 
 ```bash
 cd server && npm test
 ```
 
-## API (`/api/v1`) — 43 routes, documentées sur `/docs`
+## API (`/api/v1`) — documentée sur `/docs`
 
 | Domaine | Points clés |
 |---|---|
@@ -52,8 +52,8 @@ cd server && npm test
 | Laboratoire | Embryons (grade, score, devenir) · cuves LN2 et relevés · paillettes (emplacement unique) |
 | Traçabilité | Témoin électronique : concordance calculée par le serveur, témoin ≠ opérateur · sortie de paillette impossible sans témoin concordant de moins de 30 min |
 | Consentements | Signature par 1 ou 2 signataires selon le dossier · renouvellement annuel de conservation planifié automatiquement |
-| Agenda | Conflits de salle refusés |
-| Facturation | HTG ou USD · numéro de facture définitif à l'émission · paiements : espèces, **mobile money (MonCash, Natcash : référence obligatoire)**, carte, virement, chèque, assurance · trop-perçu refusé |
+| Agenda | Journée calculée dans le fuseau de la clinique (Port-au-Prince, heure d'été comprise) · conflits de salle refusés · déplacement, arrivée, absence |
+| Facturation | **Grille tarifaire par clinique** (modifiable par la direction) · HTG ou USD · brouillon modifiable puis numéro définitif à l'émission · paiements : espèces, **mobile money (MonCash, Natcash : référence obligatoire)**, carte, virement, chèque, assurance · trop-perçu refusé · **annulation motivée** (le numéro reste, impossible s'il y a un paiement ; facture émise : direction uniquement) · **caisse du jour** par mode de paiement · reçu imprimable |
 | Audit | Chaque création, modification, signature **et consultation de dossier** est journalisée · journal **inaltérable** (UPDATE/DELETE bloqués en base) |
 
 ## Sécurité déjà en place
@@ -74,7 +74,7 @@ docker compose up -d          # PostgreSQL + API ; migrations appliquées au dé
 
 ## Feuille de route
 
-1. **Relier les modules restants** : agenda, ponction et transfert, β-hCG, laboratoire, cryobanque, témoin, consentements, facturation, tableau de bord.
+1. **Relier les modules restants** : ponction et transfert, β-hCG, laboratoire, cryobanque, témoin électronique, consentements.
 2. **Mode hors ligne** : file d'attente locale et synchronisation. Indispensable avec les coupures de courant et d'Internet ; à concevoir tôt.
 3. **Langues** : français et créole haïtien (interface et portail patient), anglais pour l'export.
 4. **Portail patient et notifications** : SMS / WhatsApp pour les rappels d'injection et de rendez-vous.

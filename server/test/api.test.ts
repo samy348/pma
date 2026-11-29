@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../src/db.js';
 import { api, getApp, login } from './helpers.js';
+import { dayRange } from '../src/lib/time.js';
 
 let md: ReturnType<typeof api>, emb: ReturnType<typeof api>, desk: ReturnType<typeof api>, dir: ReturnType<typeof api>, admin: ReturnType<typeof api>;
 let dossierId: string, womanId: string, partnerId: string, cycleId: string;
@@ -155,7 +156,7 @@ describe('Traçabilité', () => {
 
 describe('Agenda & facturation', () => {
   it('refuse deux rendez-vous dans la même salle au même moment', async () => {
-    const start = new Date(); start.setHours(10, 10, 0, 0);
+    const start = new Date(dayRange('America/Port-au-Prince').start.getTime() + (10 * 60 + 10) * 60_000);
     const r = await desk.post('/appointments', { type: 'CONSULTATION', startsAt: start, endsAt: new Date(start.getTime() + 15 * 60000), room: 'Cabinet 2' });
     expect(r.status).toBe(409);
   });
