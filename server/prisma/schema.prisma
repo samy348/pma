@@ -257,7 +257,15 @@ model Cycle {
   triggerDrug String?
   opuAt       DateTime?
   oocytes     Int?
+  /// Check-list de sécurité du bloc validée à la ponction
+  opuChecklist Json?
+  /// Ovocytes matures (MII) et fécondés (2PN)
+  mii         Int?
+  fertilized  Int?
   transferAt  DateTime?
+  embryosTransferred Int?
+  /// Détails du transfert : embryons ou paillettes, cathéter, difficulté, justification
+  transferDetails Json?
   outcome     Outcome?
   closedAt    DateTime?
   createdAt   DateTime   @default(now())

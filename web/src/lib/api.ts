@@ -135,3 +135,17 @@ export interface ApiConsent {
   dossier: { id: string; number: string; womanId: string; partnerId?: string | null; woman: { id: string; firstName: string; lastName: string }; partner?: { id: string; firstName: string; lastName: string } | null };
 }
 export interface ApiRegistryRow { dossierId: string; number: string; patient: string; straws: Partial<Record<StrawType, number>>; frozenSince: string | null; pendingConsentId: string | null; status: string; dueAt: string | null; decision: ConsentDecision | null; decisionLabel: string | null }
+
+// ───────── Bloc, laboratoire, β-hCG ─────────
+export interface ApiEmbryo { id?: string; label: string; day: number; grade?: string | null; score?: string | number | null; fragmentation?: number | null; fate: 'CULTURE' | 'TRANSFERT' | 'VITRIFIER' | 'BIOPSIE' | 'ARRET' }
+export interface ApiCycleRow extends ApiCycle {
+  mii?: number | null; fertilized?: number | null; embryosTransferred?: number | null;
+  dossier: ApiDossier; embryos: ApiEmbryo[]; hcg: { takenAt: string; value: string }[]; scans: ApiScan[];
+}
+export interface ApiCycleFull extends Omit<ApiCycleDetail, 'embryos'> {
+  embryos: ApiEmbryo[];
+  mii?: number | null; fertilized?: number | null; embryosTransferred?: number | null;
+  transferDetails?: { items: string[]; embryoDay: number; catheter?: string; difficulty?: string; justification?: string } | null;
+  hcgDueAt?: string | null;
+}
+export interface ApiWitnessRow { id: string; step: string; detail?: string | null; expected: string[]; scanned: string[]; ok: boolean; witnessVerified: boolean; at: string; operator: { name: string }; witness?: { name: string } | null }

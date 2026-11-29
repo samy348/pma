@@ -196,7 +196,7 @@ function Toasts() {
 }
 
 /** Écrans déjà reliés à l'API. */
-const CONNECTED = ['/patients', '/stimulation', '/agenda', '/admin/facturation', '/admin/consentements', '/labo/cryobanque'];
+const CONNECTED = ['/patients', '/stimulation', '/agenda', '/admin/facturation', '/admin/consentements', '/labo/cryobanque', '/bloc', '/hcg', '/labo/embryologie', '/labo/temoin'];
 
 export default function Layout() {
   const { dark, setDark, requestWitness } = useApp();
@@ -242,7 +242,7 @@ export default function Layout() {
         <main id="main" className="flex-1 overflow-y-auto">
           {!DEMO && loc.pathname !== '/' && !CONNECTED.some((p) => loc.pathname.startsWith(p)) && (
             <div role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-              Module en démonstration : il affiche des données fictives et n'est pas encore relié à la base. Modules reliés : tableau de bord, agenda, patients & dossiers, consultations, monitoring, facturation, consentements, cryobanque.
+              Module en démonstration : il affiche des données fictives et n'est pas encore relié à la base. Modules reliés : tableau de bord, agenda, dossiers, consultations, monitoring, bloc, laboratoire, cryobanque, β-hCG, témoin, consentements, facturation.
             </div>
           )}
           <div className="mx-auto max-w-[1440px] px-4 py-5 md:px-6"><Outlet /></div>

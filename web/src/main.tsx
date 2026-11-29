@@ -14,6 +14,10 @@ import AgendaApi from './pages/api/AgendaApi';
 import FacturationApi from './pages/api/FacturationApi';
 import ConsentementsApi from './pages/api/ConsentementsApi';
 import CryobanqueApi from './pages/api/CryobanqueApi';
+import BlocApi from './pages/api/BlocApi';
+import EmbryologieApi from './pages/api/EmbryologieApi';
+import HcgApi from './pages/api/HcgApi';
+import TemoinApi from './pages/api/TemoinApi';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import Patients from './pages/Patients';
@@ -40,16 +44,16 @@ createRoot(document.getElementById('root')!).render(
             <Route path="patients" element={DEMO ? <Patients /> : <PatientsApi />} />
             <Route path="patients/:id" element={DEMO ? <PatientRecord /> : <DossierApi />} />
             <Route path="stimulation" element={DEMO ? <Stimulation /> : <StimulationApi />} />
-            <Route path="bloc" element={<Bloc />} />
-            <Route path="hcg" element={<Hcg />} />
+            <Route path="bloc" element={DEMO ? <Bloc /> : <BlocApi />} />
+            <Route path="hcg" element={DEMO ? <Hcg /> : <HcgApi />} />
             <Route path="grossesse" element={<Grossesse />} />
             <Route path="staff" element={<Staff />} />
-            <Route path="labo/embryologie" element={<Embryology />} />
+            <Route path="labo/embryologie" element={DEMO ? <Embryology /> : <EmbryologieApi />} />
             <Route path="labo/andrologie" element={<Andrology />} />
             <Route path="labo/pgt" element={<Pgt />} />
             <Route path="labo/cryobanque" element={DEMO ? <Cryobank /> : <CryobanqueApi />} />
             <Route path="labo/decongelation" element={<Thaw />} />
-            <Route path="labo/temoin" element={<Witness />} />
+            <Route path="labo/temoin" element={DEMO ? <Witness /> : <TemoinApi />} />
             <Route path="admin/consentements" element={DEMO ? <Consents /> : <ConsentementsApi />} />
             <Route path="admin/vigilance" element={<VigilancePage />} />
             <Route path="admin/registre" element={<Registry />} />
