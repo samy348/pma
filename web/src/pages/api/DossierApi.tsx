@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, LayoutDashboard, Stethoscope, Play } from 'lucide-react';
-import { api, type ApiConsultation, type ApiCycleDetail, type ApiDossier, type ApiVitals } from '../../lib/api';
+import { api, type ApiConsultation, type ApiCycleDetail, type ApiDossier, type ApiStaffDecision, type ApiVitals } from '../../lib/api';
+import { decisionLabel } from './StaffApi';
 import { toCouple } from '../../lib/adapters';
 import { useAsync } from '../../lib/useAsync';
 import { useAuth } from '../../lib/auth';
@@ -72,6 +73,7 @@ function Synthese({ d, c, cycle, onChanged }: { d: ApiDossier; c: Couple; cycle:
             </ul>
           )}
         </Card>
+        <StaffDecisions dossierId={d.id} />
       </div>
       <div className="space-y-4">
         <Card title="Identité & projet">
@@ -97,6 +99,25 @@ function Synthese({ d, c, cycle, onChanged }: { d: ApiDossier; c: Couple; cycle:
       </div>
       {starting && <StartCycle dossierId={d.id} onClose={() => setStarting(false)} onDone={() => { setStarting(false); onChanged(); }} />}
     </div>
+  );
+}
+function StaffDecisions({ dossierId }: { dossierId: string }) {
+  const { me } = useAuth();
+  const allowed = !!me && ['MEDECIN', 'EMBRYOLOGISTE', 'COORDINATRICE', 'DIRECTION'].includes(me.role);
+  const { data } = useAsync(() => (allowed ? api.get<ApiStaffDecision[]>(`/dossiers/${dossierId}/staff-decisions`) : Promise.resolve([])), [dossierId, allowed]);
+  if (!allowed || !data?.length) return null;
+  return (
+    <Card title="Décisions du staff RCP" actions={<Link to="/staff" className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300">Staff</Link>}>
+      <ul className="space-y-2 text-[13px]">
+        {data.map((x) => (
+          <li key={x.id} className="rounded border border-line p-2">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted"><span>{new Date(x.meeting.scheduledAt).toLocaleDateString('fr-FR')} · {x.meeting.title}</span>
+              <Badge tone={x.status === 'DECIDE' ? 'good' : x.status === 'REPORTE' ? 'neutral' : 'warn'}>{x.status === 'DECIDE' ? 'Décidé' : x.status === 'REPORTE' ? 'Reporté' : 'Inscrit, à discuter'}</Badge></div>
+            {x.status === 'DECIDE' ? <><div className="mt-1 font-semibold">{x.decisionType && decisionLabel[x.decisionType]}</div><p className="whitespace-pre-wrap">{x.decision}</p></> : <p className="mt-1 text-muted">Motif : {x.reason}</p>}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 const Row = ({ k, v }: { k: string; v: React.ReactNode }) => <div className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>;
