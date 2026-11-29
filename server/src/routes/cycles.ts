@@ -4,6 +4,7 @@ import { prisma } from '../db.js';
 import { guard, R } from '../lib/auth.js';
 import { audit } from '../lib/audit.js';
 import { HttpError, badRequest, conflict, notFound, parse } from '../lib/errors.js';
+import { requireWitness } from './traceability.js';
 import { canTransition, hcgVerdict, triggerAdvice, buckets, type StageName } from '../domain/clinical.js';
 
 const technique = z.enum(['FIV', 'ICSI', 'TEC', 'IIU', 'FIV_DO', 'PRESERVATION']);
@@ -19,11 +20,13 @@ const ensureOpen = (c: { closedAt: Date | null }) => { if (c.closedAt) throw new
 
 export async function cycleRoutes(app: FastifyInstance) {
   app.get('/cycles', guard(app, R.soignants), async (req) => {
-    const { stage: s } = parse(z.object({ stage: stage.optional() }), req.query);
+    const { stage: raw } = parse(z.object({ stage: z.string().optional() }), req.query);
+    const stages = raw ? raw.split(',').map((x) => parse(stage, x.trim())) : undefined;
     return prisma.cycle.findMany({
-      where: { clinicId: req.user.clinicId, closedAt: null, ...(s ? { stage: s } : {}) },
-      include: { dossier: { include: { woman: { select: { firstName: true, lastName: true, birthDate: true } } } }, scans: { orderBy: { day: 'desc' }, take: 1 } },
-      orderBy: { updatedAt: 'desc' },
+      // Les grossesses restent suivies (cycle non clos) jusqu'à l'issue
+      where: { clinicId: req.user.clinicId, closedAt: null, ...(stages ? { stage: { in: stages } } : {}) },
+      include: { dossier: { include: { woman: { select: { firstName: true, lastName: true, birthDate: true } }, partner: { select: { firstName: true, lastName: true, birthDate: true } } } }, scans: { orderBy: { day: 'desc' }, take: 1 }, embryos: { select: { label: true, grade: true, fate: true, day: true } }, hcg: { orderBy: { takenAt: 'desc' }, take: 1 } },
+      orderBy: [{ opuAt: 'asc' }, { updatedAt: 'desc' }],
     });
   });
 
@@ -49,7 +52,7 @@ export async function cycleRoutes(app: FastifyInstance) {
     const last = c.scans.at(-1);
     const advice = last ? { ...triggerAdvice({ right: last.right, left: last.left, e2: last.e2 }), buckets: buckets(last) } : null;
     const hcg = hcgVerdict(c.hcg.map((h) => ({ value: Number(h.value), takenAt: h.takenAt })));
-    return { ...c, advice, hcgVerdict: hcg };
+    return { ...c, advice, hcgVerdict: hcg, hcgDueAt: hcgDueDate(c) };
   });
 
   app.post('/cycles/:id/stage', guard(app, R.soignants), async (req) => {
@@ -93,27 +96,92 @@ export async function cycleRoutes(app: FastifyInstance) {
   });
 
   // ── Ponction ──
+  /**
+   * Ponction ovocytaire. Exige : check-list de sécurité complète, consentements signés,
+   * contrôle témoin authentifié de l'identité (numéro de dossier scanné).
+   */
   app.post('/cycles/:id/opu', guard(app, R.laboEcriture), async (req) => {
     const { id } = req.params as { id: string };
-    const { oocytes } = parse(z.object({ oocytes: z.number().int().min(0).max(80) }), req.body);
+    const b = parse(z.object({
+      oocytes: z.number().int().min(0).max(80),
+      checklist: z.object({ identite: z.boolean(), jeune: z.boolean(), consentements: z.boolean(), declenchement: z.boolean(), anesthesie: z.boolean() }),
+      witnessEventId: z.string().optional(), note: z.string().max(1000).optional(),
+    }), req.body);
+    const c = await prisma.cycle.findFirst({ where: { id, clinicId: req.user.clinicId }, include: { dossier: { include: { consents: true } } } });
+    if (!c) throw notFound('Cycle');
+    ensureOpen(c);
+    if (!['DECLENCHEMENT', 'PONCTION'].includes(c.stage)) throw badRequest('Ponction possible uniquement après le déclenchement');
+    const missing = Object.entries(b.checklist).filter(([, v]) => !v).map(([k]) => k);
+    if (missing.length) throw badRequest(`Check-list incomplète : ${missing.join(', ')}`);
+    const unsigned = c.dossier.consents.filter((x) => x.type === 'PRISE_EN_CHARGE' && x.status !== 'SIGNE');
+    if (unsigned.length) throw badRequest('Consentement de prise en charge non signé');
+    if (c.technique === 'ICSI' && !c.dossier.consents.some((x) => x.type === 'ICSI' && x.status === 'SIGNE')) throw badRequest('Consentement ICSI non signé');
+    const w = await requireWitness(req.user.clinicId, b.witnessEventId, c.dossier.number);
+    const u = await prisma.cycle.update({ where: { id }, data: { stage: b.oocytes > 0 ? 'CULTURE' : 'CLOS', oocytes: b.oocytes, opuChecklist: b.checklist, opuAt: new Date(), ...(b.oocytes === 0 ? { outcome: 'ANNULE', closedAt: new Date() } : {}) } });
+    await audit(req, 'OPU', 'Cycle', id, { oocytes: b.oocytes, witness: w.id, note: b.note });
+    return u;
+  });
+
+  // ── Laboratoire : maturité et fécondation ──
+  app.post('/cycles/:id/lab', guard(app, R.laboEcriture), async (req) => {
+    const { id } = req.params as { id: string };
+    const b = parse(z.object({ mii: z.number().int().min(0).max(80), fertilized: z.number().int().min(0).max(80) }), req.body);
     const c = await loadCycle(req.user.clinicId, id);
     ensureOpen(c);
-    if (!['DECLENCHEMENT', 'PONCTION'].includes(c.stage)) throw badRequest('Ponction hors étape');
-    const u = await prisma.cycle.update({ where: { id }, data: { stage: oocytes > 0 ? 'CULTURE' : 'CLOS', oocytes, opuAt: c.opuAt ?? new Date(), ...(oocytes === 0 ? { outcome: 'ANNULE', closedAt: new Date() } : {}) } });
-    await audit(req, 'OPU', 'Cycle', id, { oocytes });
+    if (c.stage !== 'CULTURE') throw badRequest('Saisie possible pendant la culture embryonnaire');
+    if (c.oocytes != null && b.mii > c.oocytes) throw badRequest(`MII (${b.mii}) supérieur au nombre d'ovocytes recueillis (${c.oocytes})`);
+    if (b.fertilized > b.mii) throw badRequest('Plus de fécondations que d’ovocytes matures');
+    const u = await prisma.cycle.update({ where: { id }, data: b });
+    await audit(req, 'LAB', 'Cycle', id, b);
     return u;
   });
 
   // ── Transfert ──
+  /**
+   * Transfert embryonnaire. Frais : embryons marqués « transfert » ; TEC : paillettes décongelées du dossier.
+   * Contrôle témoin authentifié (numéro de dossier), justification écrite au-delà d'un embryon.
+   */
   app.post('/cycles/:id/transfer', guard(app, R.medecin), async (req) => {
     const { id } = req.params as { id: string };
-    const { at } = parse(z.object({ at: z.coerce.date().optional() }), req.body ?? {});
-    const c = await loadCycle(req.user.clinicId, id);
+    const b = parse(z.object({
+      embryoLabels: z.array(z.string()).default([]), strawIds: z.array(z.string()).default([]),
+      catheter: z.string().max(60).optional(), difficulty: z.enum(['FACILE', 'DIFFICILE', 'TRES_DIFFICILE']).default('FACILE'),
+      justification: z.string().max(1000).optional(), note: z.string().max(1000).optional(), witnessEventId: z.string().optional(),
+    }), req.body);
+    const c = await prisma.cycle.findFirst({ where: { id, clinicId: req.user.clinicId }, include: { embryos: true, dossier: true } });
+    if (!c) throw notFound('Cycle');
     ensureOpen(c);
-    if (!['CULTURE', 'TRANSFERT', 'BILAN'].includes(c.stage) && !(c.technique === 'TEC')) throw badRequest('Transfert hors étape');
-    const u = await prisma.cycle.update({ where: { id }, data: { stage: 'ATTENTE_HCG', transferAt: at ?? new Date() } });
-    await audit(req, 'TRANSFER', 'Cycle', id);
-    return u;
+    const tec = c.technique === 'TEC';
+    if (tec ? !['BILAN', 'TRANSFERT'].includes(c.stage) : !['CULTURE', 'TRANSFERT'].includes(c.stage)) throw badRequest('Transfert hors étape');
+
+    let items: string[] = [];
+    let embryoDay = 5;
+    if (tec) {
+      if (!b.strawIds.length) throw badRequest('Indiquer la ou les paillettes décongelées');
+      const straws = await prisma.straw.findMany({ where: { id: { in: b.strawIds }, clinicId: req.user.clinicId } });
+      if (straws.length !== b.strawIds.length || straws.some((s) => s.dossierId !== c.dossierId)) throw badRequest('Paillette étrangère à ce dossier');
+      const notThawed = straws.filter((s) => s.status !== 'DECONGELEE');
+      if (notThawed.length) throw badRequest(`Paillette non décongelée : ${notThawed.map((s) => s.code).join(', ')}`);
+      items = straws.map((s) => s.code);
+      embryoDay = straws.some((s) => /J3/i.test(s.detail ?? '')) ? 3 : 5;
+    } else {
+      if (!b.embryoLabels.length) throw badRequest('Sélectionner le ou les embryons à transférer');
+      const chosen = c.embryos.filter((e) => b.embryoLabels.includes(e.label));
+      if (chosen.length !== b.embryoLabels.length) throw badRequest('Embryon inconnu');
+      const notMarked = chosen.filter((e) => e.fate !== 'TRANSFERT');
+      if (notMarked.length) throw badRequest(`Embryon non destiné au transfert : ${notMarked.map((e) => e.label).join(', ')}`);
+      items = chosen.map((e) => `${e.label}${e.grade ? ` ${e.grade}` : ''}`);
+      embryoDay = Math.max(...chosen.map((e) => e.day));
+    }
+    if (items.length > 1 && (b.justification ?? '').trim().length < 10) throw badRequest('Transfert de plusieurs embryons : justification écrite obligatoire (10 caractères minimum)');
+    const w = await requireWitness(req.user.clinicId, b.witnessEventId, c.dossier.number);
+    const transferAt = new Date();
+    const u = await prisma.cycle.update({
+      where: { id },
+      data: { stage: 'ATTENTE_HCG', transferAt, embryosTransferred: items.length, transferDetails: { items, embryoDay, catheter: b.catheter, difficulty: b.difficulty, justification: b.justification, note: b.note, witness: w.id } },
+    });
+    await audit(req, 'TRANSFER', 'Cycle', id, { items, witness: w.id });
+    return { ...u, hcgDueAt: hcgDueDate(u) };
   });
 
   // ── β-hCG ──
@@ -149,4 +217,11 @@ export async function cycleRoutes(app: FastifyInstance) {
     await audit(req, 'UPSERT', 'Embryo', e.id, b);
     return e;
   });
+}
+
+/** Date conseillée du dosage de β-hCG : J+11 après un blastocyste (J5/J6), J+14 après un embryon J2/J3. */
+function hcgDueDate(c: { transferAt: Date | null; transferDetails: unknown }) {
+  if (!c.transferAt) return null;
+  const day = (c.transferDetails as { embryoDay?: number } | null)?.embryoDay ?? 5;
+  return new Date(c.transferAt.getTime() + (day >= 5 ? 11 : 14) * 86_400_000);
 }
