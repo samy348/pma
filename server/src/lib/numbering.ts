@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 /** Numéro séquentiel par clinique, sans trou, dans une transaction (ex. AMP-26-0001, FAC-26-00012). */
-export async function nextNumber(tx: Prisma.TransactionClient, clinicId: string, prefix: 'AMP' | 'FAC', width = 4) {
+export async function nextNumber(tx: Prisma.TransactionClient, clinicId: string, prefix: 'AMP' | 'FAC' | 'EI', width = 4) {
   const yy = String(new Date().getFullYear()).slice(2);
   const key = `${prefix}-${yy}`;
   const c = await tx.counter.upsert({

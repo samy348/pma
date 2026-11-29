@@ -154,6 +154,7 @@ export interface ApiDashboard {
   stimulations: { cycleId: string; dossierId: string; patient: string; technique: string; day: number | null; e2: number | null; follicles17: number }[];
   revenueToday: Record<string, number> | null; unpaidInvoices: number | null;
   backup: { status: 'ok' | 'en_retard' | 'aucune' | 'non_configure'; ageHours?: number; at?: string; offsite?: string; message?: string } | null;
+  vigilanceOverdue?: number;
 }
 
 // ───────── Traçabilité : témoin, cryobanque, consentements ─────────
@@ -190,3 +191,30 @@ export interface ApiCycleFull extends Omit<ApiCycleDetail, 'embryos'> {
   hcgDueAt?: string | null;
 }
 export interface ApiWitnessRow { id: string; step: string; detail?: string | null; expected: string[]; scanned: string[]; ok: boolean; witnessVerified: boolean; at: string; operator: { name: string }; witness?: { name: string } | null }
+
+// ───────── Grossesse, andrologie, vigilance, statistiques ─────────
+export interface ApiPregnancyEcho { id: string; performedAt: string; sacs: number; embryos: number; heartbeat: boolean; crlMm?: string | null; bpm?: number | null; location: string; notes?: string | null; gaDays: number | null; gaLabel: string | null; gaSource: string; gapDays: number | null }
+export interface ApiPregnancy {
+  cycle: { id: string; technique: string; stage: ApiStage; outcome?: string | null; transferAt?: string | null; embryosTransferred?: number | null; transferDetails?: { items?: string[]; embryoDay?: number } | null; closedAt?: string | null };
+  dossier: ApiDossier & { referent?: { name: string } | null }; hcg: { takenAt: string; value: string }[]; echos: ApiPregnancyEcho[];
+  edd: string | null; gaToday: number | null; gaTodayLabel: string | null; multiple: boolean; ectopic: boolean; viable: boolean; relayReady: boolean;
+}
+export interface ApiSpermAnalysis {
+  id: string; dossierId: string; patientId: string; collectedAt: string; abstinenceDays?: number | null; volumeMl: string; concentration: string; progressivePct: number;
+  totalMotilityPct?: number | null; normalFormsPct?: number | null; vitalityPct?: number | null; tmsMillions?: string | null; preparation?: string | null; conclusion: string;
+  totalCount: number; flags: string[]; orientation: string | null; references: Record<string, number>;
+  patient?: { firstName: string; lastName: string }; dossier?: { number: string };
+}
+export type AdverseType = 'HSO' | 'COMPLICATION_PONCTION' | 'INFECTION' | 'INCIDENT_CUVE' | 'ERREUR_ATTRIBUTION' | 'PERTE_ECHANTILLON' | 'AUTRE';
+export interface ApiAdverseEvent {
+  id: string; number: string; type: AdverseType; severity: 'GRAVE' | 'MODERE' | 'MINEUR'; occurredAt: string; description: string; immediateActions?: string | null;
+  status: 'DECLARE' | 'EN_ANALYSE' | 'CLOS'; reportDueAt?: string | null; reportedAt?: string | null; reportReference?: string | null; rootCause?: string | null; correctiveActions?: string | null;
+  closedAt?: string | null; createdAt: string; reportOverdue: boolean; dossier?: { id: string; number: string; woman: { firstName: string; lastName: string } } | null;
+}
+export interface ApiStats {
+  cyclesStarted: number; opu: number; oocytesMean: number | null; fertilizationRate: number | null; blastulationRate: number | null; transfers: number; embryosPerTransfer: number | null;
+  clinicalPregnancies: number; pregnancyRatePerTransfer: number | null; pregnancyRatePerOpu: number | null; multiplePregnancyRate: number | null; cancelled: number; cancellationRate: number | null;
+  freezeAll: number; ohssEvents: number;
+  byAge: { band: string; cycles: number; transfers: number; pregnancies: number; ratePerTransfer: number | null }[];
+  byTechnique: { technique: string; cycles: number; transfers: number; pregnancies: number; ratePerTransfer: number | null }[];
+}

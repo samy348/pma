@@ -123,6 +123,7 @@ export const fr = {
   'dash.today': 'aujourd’hui',
   'dash.loadError': 'Impossible de charger le tableau de bord',
   'dash.witnessAlert': '{n} discordance(s) au témoin électronique aujourd’hui',
+  'dash.vigilanceAlert': '{n} événement(s) indésirable(s) grave(s) non déclaré(s) à l’autorité sanitaire dans les 48 h',
   'dash.see': 'Voir',
   'dash.tankAlert': '{name} ({code}) : {state}',
   'dash.tankNoReading': 'aucun relevé',

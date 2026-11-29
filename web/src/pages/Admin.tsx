@@ -68,7 +68,7 @@ export function VigilancePage() {
         footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Brouillon</Button><Button variant="danger" disabled={f.summary.length < 10} onClick={() => { setItems([{ id: `AMPA-2025-${String(items.length + 8).padStart(3, '0')}`, date: new Date().toLocaleDateString('fr-FR'), type: f.type, severity: f.severity, summary: f.summary, status: 'transmis ARS' }, ...items]); setOpen(false); toast('Déclaration télétransmise à l\'ABM / ARS · récépissé reçu'); }}>Télétransmettre</Button></>}>
         <div className="space-y-3">
           <Field label="Type d'événement"><select className={inputCls} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{['HSO sévère', 'Complication de ponction', 'Incident cuve LN2', 'Erreur d\'attribution', 'Perte de gamètes / embryons'].map((t) => <option key={t}>{t}</option>)}</select></Field>
-          <Field label="Gravité"><Tabs value={f.severity} onChange={(v) => setF({ ...f, severity: v })} items={[{ id: 'grave', label: 'Grave' }, { id: 'modéré', label: 'Modéré' }, { id: 'mineur', label: 'Mineur' }]} /></Field>
+          <Field label="Gravité" group><Tabs value={f.severity} onChange={(v) => setF({ ...f, severity: v })} items={[{ id: 'grave', label: 'Grave' }, { id: 'modéré', label: 'Modéré' }, { id: 'mineur', label: 'Mineur' }]} /></Field>
           <Field label="Description"><textarea className={cx(inputCls, 'h-24 py-2')} value={f.summary} onChange={(e) => setF({ ...f, summary: e.target.value })} placeholder="Circonstances, prise en charge, conséquences…" /></Field>
         </div>
       </Modal>

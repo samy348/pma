@@ -240,6 +240,8 @@ export async function adminRoutes(app: FastifyInstance) {
     ]);
     const canSeeMoney = ['ACCUEIL', 'DIRECTION', 'ADMIN'].includes(req.user.role);
     const backup = ['DIRECTION', 'ADMIN'].includes(req.user.role) ? await backupStatus() : null;
+    // Événements indésirables graves non déclarés à l'autorité sanitaire dans les 48 h
+    const vigilanceOverdue = ['ACCUEIL'].includes(req.user.role) ? 0 : await prisma.adverseEvent.count({ where: { clinicId, severity: 'GRAVE', reportedAt: null, reportDueAt: { lt: new Date() } } });
     let revenueToday: Record<string, number> | null = null;
     let unpaidInvoices: number | null = null;
     if (canSeeMoney) {
@@ -256,7 +258,7 @@ export async function adminRoutes(app: FastifyInstance) {
       consentsDue, witnessDiscordancesToday: discord, hcgWaiting,
       tankAlerts: tanks.filter((t) => !t.readings[0] || t.readings[0].ln2Pct < 30).map((t) => ({ code: t.code, name: t.name, ln2Pct: t.readings[0]?.ln2Pct ?? null })),
       stimulations: stims.map((c) => ({ cycleId: c.id, dossierId: c.dossier.id, patient: `${c.dossier.woman.firstName} ${c.dossier.woman.lastName}`, technique: c.technique, day: c.scans[0]?.day ?? null, e2: c.scans[0]?.e2 ?? null, follicles17: c.scans[0] ? [...c.scans[0].right, ...c.scans[0].left].filter((d) => d >= 17).length : 0 })),
-      revenueToday, unpaidInvoices, backup,
+      revenueToday, unpaidInvoices, backup, vigilanceOverdue,
     };
   });
 }
