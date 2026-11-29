@@ -1,0 +1,32 @@
+# Déploiement mono-serveur : base PostgreSQL + API.
+# Usage : cp server/.env.example .env  (remplir les valeurs), puis  docker compose up -d
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: artis
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?définir DB_PASSWORD}
+      POSTGRES_DB: artis
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U artis"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://artis:${DB_PASSWORD}@db:5432/artis?schema=public
+      JWT_SECRET: ${JWT_SECRET:?définir JWT_SECRET}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:

@@ -1,0 +1,81 @@
+# ARTIS PMA
+
+Logiciel clinique pour centres de PMA (procréation médicalement assistée), conçu pour Haïti et commercialisable sur plusieurs établissements.
+
+```
+web/      interface React + TypeScript + Tailwind (20 écrans, données de démo intégrées)
+server/   API Node.js + Fastify + Prisma + PostgreSQL
+```
+
+> L'interface fonctionne encore sur ses données de démonstration. Prochaine étape : la brancher sur l'API.
+
+## Démarrage en local
+
+Prérequis : Node.js 20+ et PostgreSQL 16.
+
+```bash
+cd server
+cp .env.example .env        # renseigner DATABASE_URL et JWT_SECRET
+npm install
+npm run db:migrate          # crée les tables
+npm run db:seed             # clinique et comptes de démonstration
+npm run dev                 # API sur http://localhost:3000, documentation sur /docs
+```
+
+```bash
+cd web
+npm install
+npm run dev                 # interface sur http://localhost:5173
+```
+
+Comptes de démo (mot de passe `Demo-Artis-2026`) : `admin@demo.ht`, `medecin@demo.ht`, `embryo@demo.ht`, `coord@demo.ht`, `accueil@demo.ht`, `direction@demo.ht`.
+
+Tests (sur une vraie base `artis_test`, réinitialisée à chaque lancement) :
+
+```bash
+cd server && npm test
+```
+
+## API (`/api/v1`) — 43 routes, documentées sur `/docs`
+
+| Domaine | Points clés |
+|---|---|
+| Authentification | Connexion JWT (8 h), limitation à 10 essais/min, message d'erreur identique que le compte existe ou non |
+| Utilisateurs | 6 rôles : ADMIN, MEDECIN, EMBRYOLOGISTE, COORDINATRICE, ACCUEIL, DIRECTION |
+| Patients & dossiers | Couple, couple de femmes, femme seule, préservation · numérotation `AMP-26-0001` sans trou · pièces d'identité CIN/NIF |
+| **Consultations** | Historique par dossier et par personne · constantes et IMC calculé · brouillon modifiable par son auteur · **signature = document figé** (verrou en base) · correction par avenant lié |
+| Cycles | Étapes contrôlées (pas de saut) · saisie d'écho · aide au déclenchement calculée par le serveur · ponction à H+36 · β-hCG avec temps de doublement · issue du cycle |
+| Laboratoire | Embryons (grade, score, devenir) · cuves LN2 et relevés · paillettes (emplacement unique) |
+| Traçabilité | Témoin électronique : concordance calculée par le serveur, témoin ≠ opérateur · sortie de paillette impossible sans témoin concordant de moins de 30 min |
+| Consentements | Signature par 1 ou 2 signataires selon le dossier · renouvellement annuel de conservation planifié automatiquement |
+| Agenda | Conflits de salle refusés |
+| Facturation | HTG ou USD · numéro de facture définitif à l'émission · paiements : espèces, **mobile money (MonCash, Natcash : référence obligatoire)**, carte, virement, chèque, assurance · trop-perçu refusé |
+| Audit | Chaque création, modification, signature **et consultation de dossier** est journalisée · journal **inaltérable** (UPDATE/DELETE bloqués en base) |
+
+## Sécurité déjà en place
+
+- Isolation stricte entre cliniques : chaque requête est filtrée par l'établissement de l'utilisateur, avec un test dédié.
+- Droits par rôle vérifiés côté serveur.
+- Mots de passe hachés (bcrypt) et d'au moins 10 caractères.
+- En-têtes de sécurité HTTP, CORS restreint, limitation de débit.
+- Validation stricte de toutes les entrées (Zod).
+- Aucune donnée de santé ni aucun jeton dans les journaux techniques.
+
+## Déploiement
+
+```bash
+cp server/.env.example .env   # DB_PASSWORD, JWT_SECRET, CORS_ORIGIN
+docker compose up -d          # PostgreSQL + API ; migrations appliquées au démarrage
+```
+
+## Feuille de route
+
+1. **Brancher l'interface sur l'API** : connexion, dossiers, consultations, monitoring, labo, facturation.
+2. **Mode hors ligne** : file d'attente locale et synchronisation. Indispensable avec les coupures de courant et d'Internet ; à concevoir tôt.
+3. **Langues** : français et créole haïtien (interface et portail patient), anglais pour l'export.
+4. **Portail patient et notifications** : SMS / WhatsApp pour les rappels d'injection et de rendez-vous.
+5. **Sauvegardes chiffrées** hors site et plan de reprise ; serveur local dans la clinique + copie cloud si la connexion est instable.
+6. **Exploitation commerciale** : création de clinique en libre-service, abonnements, sauvegardes par établissement.
+7. **Conformité** : cadre du MSPP (Ministère de la Santé publique et de la Population) et règles locales de protection des données, à valider avec un juriste haïtien. Le marquage CE n'est requis que pour une vente dans l'Union européenne.
+
+Voir `ARCHITECTURE-FRONT.md` pour l'analyse des maquettes d'origine.

@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink: 15 23 42; --muted: 100 116 139; --line: 226 232 240;
+  --canvas: 248 250 252; --panel: 255 255 255; --sunken: 241 245 249;
+  color-scheme: light;
+}
+.dark {
+  --ink: 226 232 240; --muted: 148 163 184; --line: 39 52 71;
+  --canvas: 9 16 26; --panel: 17 26 39; --sunken: 24 35 51;
+  color-scheme: dark;
+}
+html, body, #root { height: 100%; }
+body { @apply bg-canvas text-ink font-sans antialiased text-[13px]; }
+.num { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.label { @apply text-[11px] font-semibold uppercase tracking-wider text-muted; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 8px; }
+:focus-visible { outline: 2px solid #06b6d4; outline-offset: 2px; }

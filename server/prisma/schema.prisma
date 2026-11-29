@@ -1,0 +1,570 @@
+// ARTIS PMA — schéma de données
+// Multi-établissements : chaque ligne métier porte clinicId (isolation des données par clinique).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── Établissements & utilisateurs ─────────────────────────
+
+model Clinic {
+  id        String   @id @default(cuid())
+  name      String
+  country   String   @default("HT")
+  currency  Currency @default(HTG)
+  timezone  String   @default("America/Port-au-Prince")
+  locale    String   @default("fr-HT")
+  address   String?
+  phone     String?
+  createdAt DateTime @default(now())
+
+  users        User[]
+  patients     Patient[]
+  dossiers     Dossier[]
+  consultations Consultation[]
+  cycles       Cycle[]
+  tanks        Tank[]
+  straws       Straw[]
+  consents     Consent[]
+  appointments Appointment[]
+  witness      WitnessEvent[]
+  invoices     Invoice[]
+  audit        AuditLog[]
+  counters     Counter[]
+}
+
+enum Role {
+  ADMIN
+  MEDECIN
+  EMBRYOLOGISTE
+  COORDINATRICE
+  ACCUEIL
+  DIRECTION
+}
+
+model User {
+  id           String    @id @default(cuid())
+  clinicId     String
+  clinic       Clinic    @relation(fields: [clinicId], references: [id])
+  email        String    @unique
+  name         String
+  role         Role
+  passwordHash String
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  dossiers     Dossier[]      @relation("referent")
+  consultations Consultation[]
+  scans        Scan[]
+  appointments Appointment[]
+  witnessOps   WitnessEvent[] @relation("operator")
+  witnessSigs  WitnessEvent[] @relation("witness")
+
+  @@index([clinicId])
+}
+
+/// Compteurs de numérotation par clinique (dossiers, factures).
+model Counter {
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
+  key      String
+  value    Int    @default(0)
+
+  @@id([clinicId, key])
+}
+
+// ───────────────────────── Patients & dossiers ─────────────────────────
+
+enum Sex {
+  F
+  M
+}
+
+model Patient {
+  id         String    @id @default(cuid())
+  clinicId   String
+  clinic     Clinic    @relation(fields: [clinicId], references: [id])
+  firstName  String
+  lastName   String
+  birthDate  DateTime  @db.Date
+  sex        Sex
+  bloodGroup String?
+  phone      String?
+  email      String?
+  /// Pièce d'identité : CIN / NIF (Haïti), passeport…
+  idDocType  String?
+  idDocNo    String?
+  address    String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  asWoman   Dossier[] @relation("woman")
+  asPartner Dossier[] @relation("partner")
+  consultations Consultation[]
+
+  @@index([clinicId, lastName])
+}
+
+enum ProjectType {
+  COUPLE
+  COUPLE_FEMMES
+  FEMME_SEULE
+  PRESERVATION
+}
+
+enum DossierStatus {
+  ACTIF
+  CLOS
+}
+
+model Dossier {
+  id          String        @id @default(cuid())
+  clinicId    String
+  clinic      Clinic        @relation(fields: [clinicId], references: [id])
+  number      String
+  projectType ProjectType
+  womanId     String
+  woman       Patient       @relation("woman", fields: [womanId], references: [id])
+  partnerId   String?
+  partner     Patient?      @relation("partner", fields: [partnerId], references: [id])
+  referentId  String?
+  referent    User?         @relation("referent", fields: [referentId], references: [id])
+  indication  String?
+  amh         Decimal?      @db.Decimal(5, 2)
+  cfa         Int?
+  bmi         Decimal?      @db.Decimal(4, 1)
+  status      DossierStatus @default(ACTIF)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  cycles        Cycle[]
+  consultations Consultation[]
+  straws        Straw[]
+  consents      Consent[]
+  appointments  Appointment[]
+  invoices      Invoice[]
+
+  @@unique([clinicId, number])
+  @@index([clinicId, status])
+}
+
+// ───────────────────────── Consultations ─────────────────────────
+
+enum ConsultType {
+  PREMIERE
+  SUIVI
+  ANNONCE
+  PRE_ANESTHESIE
+  PSYCHOLOGUE
+  TELECONSULTATION
+  AUTRE
+}
+
+enum ConsultStatus {
+  BROUILLON
+  SIGNEE
+}
+
+/// Consultation d'une personne dans le cadre d'un dossier.
+/// Une consultation signée est figée : toute correction passe par un avenant (amendsId).
+model Consultation {
+  id          String        @id @default(cuid())
+  clinicId    String
+  clinic      Clinic        @relation(fields: [clinicId], references: [id])
+  dossierId   String
+  dossier     Dossier       @relation(fields: [dossierId], references: [id])
+  patientId   String
+  patient     Patient       @relation(fields: [patientId], references: [id])
+  authorId    String
+  author      User          @relation(fields: [authorId], references: [id])
+  type        ConsultType
+  at          DateTime      @default(now())
+  motif       String
+  /// Anamnèse, antécédents, traitements en cours
+  history     String?
+  /// Constantes : { poidsKg, tailleCm, imc, taSys, taDia, pouls, tempC }
+  vitals      Json?
+  exam        String?
+  conclusion  String?
+  plan        String?
+  nextVisitAt DateTime?
+  status      ConsultStatus @default(BROUILLON)
+  signedAt    DateTime?
+  amendsId    String?
+  amends      Consultation? @relation("amendment", fields: [amendsId], references: [id])
+  amendments  Consultation[] @relation("amendment")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([clinicId, dossierId, at])
+  @@index([patientId, at])
+}
+
+// ───────────────────────── Cycles de traitement ─────────────────────────
+
+enum Technique {
+  FIV
+  ICSI
+  TEC
+  IIU
+  FIV_DO
+  PRESERVATION
+}
+
+enum Stage {
+  BILAN
+  STIMULATION
+  DECLENCHEMENT
+  PONCTION
+  CULTURE
+  TRANSFERT
+  ATTENTE_HCG
+  GROSSESSE
+  CLOS
+}
+
+enum Outcome {
+  GROSSESSE_EVOLUTIVE
+  FAUSSE_COUCHE
+  GEU
+  NEGATIF
+  ANNULE
+  FREEZE_ALL
+  NAISSANCE
+}
+
+model Cycle {
+  id          String     @id @default(cuid())
+  clinicId    String
+  clinic      Clinic     @relation(fields: [clinicId], references: [id])
+  dossierId   String
+  dossier     Dossier    @relation(fields: [dossierId], references: [id])
+  attempt     Int
+  technique   Technique
+  protocol    String
+  stage       Stage      @default(BILAN)
+  startedAt   DateTime   @default(now())
+  triggerAt   DateTime?
+  triggerDrug String?
+  opuAt       DateTime?
+  oocytes     Int?
+  transferAt  DateTime?
+  outcome     Outcome?
+  closedAt    DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  scans   Scan[]
+  hcg     HcgResult[]
+  embryos Embryo[]
+
+  @@unique([dossierId, attempt])
+  @@index([clinicId, stage])
+}
+
+/// Échographie de monitoring + bilan hormonal du jour.
+model Scan {
+  id          String   @id @default(cuid())
+  cycleId     String
+  cycle       Cycle    @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  day         Int
+  performedAt DateTime @default(now())
+  right       Int[]
+  left        Int[]
+  e2          Int?
+  lh          Decimal? @db.Decimal(5, 2)
+  p4          Decimal? @db.Decimal(5, 2)
+  endometrium Decimal? @db.Decimal(4, 1)
+  fshDose     Int?
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id])
+
+  @@index([cycleId, day])
+}
+
+model HcgResult {
+  id      String   @id @default(cuid())
+  cycleId String
+  cycle   Cycle    @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  takenAt DateTime
+  value   Decimal  @db.Decimal(10, 1)
+
+  @@index([cycleId, takenAt])
+}
+
+// ───────────────────────── Laboratoire ─────────────────────────
+
+enum EmbryoFate {
+  CULTURE
+  TRANSFERT
+  VITRIFIER
+  BIOPSIE
+  ARRET
+}
+
+model Embryo {
+  id            String     @id @default(cuid())
+  cycleId       String
+  cycle         Cycle      @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  label         String
+  day           Int
+  grade         String?
+  score         Decimal?   @db.Decimal(4, 1)
+  fragmentation Int?
+  kinetics      Json?
+  fate          EmbryoFate @default(CULTURE)
+  updatedAt     DateTime   @updatedAt
+
+  @@unique([cycleId, label])
+}
+
+enum TankStatus {
+  ACTIVE
+  QUARANTAINE
+  SECOURS
+  HORS_SERVICE
+}
+
+model Tank {
+  id       String        @id @default(cuid())
+  clinicId String
+  clinic   Clinic        @relation(fields: [clinicId], references: [id])
+  code     String
+  name     String
+  model    String?
+  content  String?
+  capacity Int
+  status   TankStatus    @default(ACTIVE)
+  readings TankReading[]
+  straws   Straw[]
+
+  @@unique([clinicId, code])
+}
+
+model TankReading {
+  id     String   @id @default(cuid())
+  tankId String
+  tank   Tank     @relation(fields: [tankId], references: [id], onDelete: Cascade)
+  at     DateTime @default(now())
+  tempC  Decimal  @db.Decimal(5, 1)
+  ln2Pct Int
+
+  @@index([tankId, at])
+}
+
+enum StrawType {
+  EMBRYON
+  OVOCYTE
+  SPERME
+  TISSU
+}
+
+enum StrawStatus {
+  STOCKEE
+  DECONGELEE
+  DETRUITE
+  TRANSFEREE
+}
+
+model Straw {
+  id        String      @id @default(cuid())
+  clinicId  String
+  clinic    Clinic      @relation(fields: [clinicId], references: [id])
+  code      String
+  dossierId String
+  dossier   Dossier     @relation(fields: [dossierId], references: [id])
+  type      StrawType
+  detail    String?
+  frozenAt  DateTime
+  tankId    String
+  tank      Tank        @relation(fields: [tankId], references: [id])
+  canister  String
+  cane      String
+  position  Int
+  status    StrawStatus @default(STOCKEE)
+  updatedAt DateTime    @updatedAt
+
+  @@unique([clinicId, code])
+  @@index([tankId, canister, cane])
+}
+
+// ───────────────────────── Consentements ─────────────────────────
+
+enum ConsentType {
+  PRISE_EN_CHARGE
+  ICSI
+  CONSERVATION
+  DEVENIR_EMBRYONS
+  DON
+}
+
+enum ConsentStatus {
+  A_RECUEILLIR
+  ENVOYE
+  SIGNE
+  EXPIRE
+  REFUSE
+}
+
+model Consent {
+  id        String        @id @default(cuid())
+  clinicId  String
+  clinic    Clinic        @relation(fields: [clinicId], references: [id])
+  dossierId String
+  dossier   Dossier       @relation(fields: [dossierId], references: [id])
+  type      ConsentType
+  status    ConsentStatus @default(A_RECUEILLIR)
+  choice    String?
+  dueAt     DateTime?
+  signedAt  DateTime?
+  signers   String[]
+  createdAt DateTime      @default(now())
+
+  @@index([clinicId, status, dueAt])
+}
+
+// ───────────────────────── Agenda ─────────────────────────
+
+enum ActType {
+  CONSULTATION
+  ECHO
+  PONCTION
+  TRANSFERT
+  IIU
+  STAFF
+  AUTRE
+}
+
+enum ApptStatus {
+  PREVU
+  EN_COURS
+  TERMINE
+  ANNULE
+  ABSENT
+}
+
+model Appointment {
+  id        String      @id @default(cuid())
+  clinicId  String
+  clinic    Clinic      @relation(fields: [clinicId], references: [id])
+  dossierId String?
+  dossier   Dossier?    @relation(fields: [dossierId], references: [id])
+  type      ActType
+  startsAt  DateTime
+  endsAt    DateTime
+  room      String
+  staffId   String?
+  staff     User?       @relation(fields: [staffId], references: [id])
+  status    ApptStatus  @default(PREVU)
+  note      String?
+
+  @@index([clinicId, startsAt])
+}
+
+// ───────────────────────── Traçabilité ─────────────────────────
+
+/// Double contrôle (témoin) : identifiants attendus vs scannés, opérateur + témoin.
+model WitnessEvent {
+  id         String   @id @default(cuid())
+  clinicId   String
+  clinic     Clinic   @relation(fields: [clinicId], references: [id])
+  step       String
+  detail     String?
+  expected   String[]
+  scanned    String[]
+  ok         Boolean
+  operatorId String
+  operator   User     @relation("operator", fields: [operatorId], references: [id])
+  witnessId  String?
+  witness    User?    @relation("witness", fields: [witnessId], references: [id])
+  at         DateTime @default(now())
+
+  @@index([clinicId, at])
+}
+
+/// Journal d'audit en ajout seul (UPDATE/DELETE bloqués par trigger SQL).
+model AuditLog {
+  id       BigInt   @id @default(autoincrement())
+  clinicId String
+  clinic   Clinic   @relation(fields: [clinicId], references: [id])
+  userId   String?
+  action   String
+  entity   String
+  entityId String?
+  data     Json?
+  ip       String?
+  at       DateTime @default(now())
+
+  @@index([clinicId, at])
+  @@index([clinicId, entity, entityId])
+}
+
+// ───────────────────────── Facturation ─────────────────────────
+
+enum Currency {
+  HTG
+  USD
+}
+
+enum InvoiceStatus {
+  BROUILLON
+  EMISE
+  PARTIELLE
+  PAYEE
+  ANNULEE
+}
+
+enum PaymentMethod {
+  ESPECES
+  MOBILE_MONEY
+  CARTE
+  VIREMENT
+  CHEQUE
+  ASSURANCE
+}
+
+model Invoice {
+  id        String        @id @default(cuid())
+  clinicId  String
+  clinic    Clinic        @relation(fields: [clinicId], references: [id])
+  dossierId String
+  dossier   Dossier       @relation(fields: [dossierId], references: [id])
+  number    String?
+  currency  Currency
+  status    InvoiceStatus @default(BROUILLON)
+  issuedAt  DateTime?
+  createdAt DateTime      @default(now())
+  lines     InvoiceLine[]
+  payments  Payment[]
+
+  @@unique([clinicId, number])
+  @@index([clinicId, status])
+}
+
+model InvoiceLine {
+  id        String  @id @default(cuid())
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  code      String?
+  label     String
+  qty       Int     @default(1)
+  unitPrice Decimal @db.Decimal(12, 2)
+}
+
+model Payment {
+  id        String        @id @default(cuid())
+  invoiceId String
+  invoice   Invoice       @relation(fields: [invoiceId], references: [id])
+  amount    Decimal       @db.Decimal(12, 2)
+  method    PaymentMethod
+  /// ex. MonCash, Natcash, nom de l'assureur
+  provider  String?
+  reference String?
+  paidAt    DateTime      @default(now())
+}
