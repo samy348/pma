@@ -26,7 +26,14 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.get('/auth/me', { preHandler: [app.authenticate] }, async (req) => {
     const u = await prisma.user.findUniqueOrThrow({ where: { id: req.user.sub }, include: { clinic: true } });
-    return { id: u.id, name: u.name, email: u.email, role: u.role, clinic: { id: u.clinic.id, name: u.clinic.name, currency: u.clinic.currency, timezone: u.clinic.timezone, locale: u.clinic.locale } };
+    return { id: u.id, name: u.name, email: u.email, role: u.role, locale: u.locale, clinic: { id: u.clinic.id, name: u.clinic.name, currency: u.clinic.currency, timezone: u.clinic.timezone, locale: u.clinic.locale } };
+  });
+
+  /** Préférences de l'utilisateur connecté (langue de l'interface). */
+  app.patch('/auth/me', { preHandler: [app.authenticate] }, async (req) => {
+    const b = parse(z.object({ locale: z.enum(['fr', 'ht']) }), req.body);
+    await prisma.user.update({ where: { id: req.user.sub }, data: { locale: b.locale } });
+    return { locale: b.locale };
   });
 
   app.post('/auth/password', { preHandler: [app.authenticate] }, async (req) => {

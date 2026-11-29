@@ -9,8 +9,13 @@ import { useApp, ROLES, type Role } from '../lib/store';
 import { useAuth } from '../lib/auth';
 import { DEMO } from '../lib/api';
 import { ConnectionBanner } from './ConnectionBanner';
+import { LangSwitch } from './LangSwitch';
+import { useT, type Key } from '../i18n';
 import { coupleName, straws, tanks } from '../data/mock';
 import { Avatar, Badge, Button, Modal, cx } from './ui';
+
+const secKey: Record<string, Key> = { Pilotage: 'sec.pilotage', 'Parcours clinique': 'sec.clinique', Laboratoire: 'sec.labo', 'Réglementaire & gestion': 'sec.gestion' };
+const navKey = (to: string) => `nav.${to}` as Key;
 
 type NavItem = { to: string; label: string; icon: ReactNode; badge?: string | number; tone?: 'bad' | 'warn'; roles?: Role[] };
 const nav: { section: string; items: NavItem[] }[] = [
@@ -45,24 +50,25 @@ const nav: { section: string; items: NavItem[] }[] = [
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { user, role, setRole } = useApp();
-  const { logout, me } = useAuth();
+  const { logout, me, changeLang } = useAuth();
+  const { t } = useT();
   const navigate = useNavigate();
   const groups = nav.map((g) => ({ ...g, items: g.items.filter((i) => !i.roles || i.roles.includes(role)) })).filter((g) => g.items.length);
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2.5 px-4 py-4">
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 font-bold text-white">A</div>
-        <div className="leading-tight"><div className="font-bold">ARTIS PMA</div><div className="truncate text-[11px] text-muted">{me?.clinic.name ?? 'Centre de PMA · démonstration'}</div></div>
+        <div className="leading-tight"><div className="font-bold">ARTIS PMA</div><div className="truncate text-[11px] text-muted">{me?.clinic.name ?? t('shell.demoClinic')}</div></div>
       </div>
       <nav className="flex-1 overflow-y-auto px-2 pb-4" aria-label="Navigation principale">
         {groups.map((g) => (
           <div key={g.section} className="mt-3">
-            <div className="label px-3 pb-1 text-[10px]">{g.section}</div>
+            <div className="label px-3 pb-1 text-[10px]">{t(secKey[g.section])}</div>
             {g.items.map((it) => (
               <NavLink key={it.to} to={it.to} end={it.to === '/'} onClick={onNavigate}
                 className={({ isActive }) => cx('flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition',
                   isActive ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/50 dark:text-brand-200' : 'text-muted hover:bg-sunken hover:text-ink')}>
-                {it.icon}<span className="flex-1 truncate">{it.label}</span>
+                {it.icon}<span className="flex-1 truncate">{t(navKey(it.to))}</span>
                 {DEMO && it.badge !== undefined && (
                   <span className={cx('num rounded px-1.5 text-[10px] font-semibold',
                     it.tone === 'bad' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300' : it.tone === 'warn' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300' : 'bg-sunken text-muted')}>{it.badge}</span>
@@ -73,10 +79,13 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
       <div className="mx-3 mb-3 rounded-lg bg-brand-700 p-3 text-xs text-white">
-        <div className="flex items-center gap-1.5 font-semibold"><Lock size={13} />Données de santé protégées</div>
-        <p className="mt-1 text-white/80">Traçabilité complète des gamètes et embryons · journal d'audit actif.</p>
+        <div className="flex items-center gap-1.5 font-semibold"><Lock size={13} />{t('shell.protected')}</div>
+        <p className="mt-1 text-white/80">{t('shell.protectedText')}</p>
       </div>
-      <div className="flex items-center gap-2.5 border-t border-line px-4 py-3">
+      <div className="flex items-center justify-between border-t border-line px-4 pt-2.5 text-[11px] text-muted">
+        <span>{t('common.language')}</span><LangSwitch onChange={changeLang} />
+      </div>
+      <div className="flex items-center gap-2.5 px-4 pb-3 pt-2">
         <Avatar name={user.name.replace(/^(Dr|Pr) /, '')} tone="coral" />
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate font-semibold">{user.name}</div>
@@ -88,7 +97,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </select>
           </>) : <div className="truncate text-[11px] text-muted">{user.title}</div>}
         </div>
-        <button className="rounded p-1.5 text-muted hover:bg-sunken" aria-label="Déconnexion" title="Déconnexion" onClick={() => { logout(); navigate('/connexion'); }}><LogOut size={15} /></button>
+        <button className="rounded p-1.5 text-muted hover:bg-sunken" aria-label={t('shell.logout')} title={t('shell.logout')} onClick={() => { logout(); navigate('/connexion'); }}><LogOut size={15} /></button>
       </div>
     </div>
   );
@@ -98,24 +107,25 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
   const [q, setQ] = useState('');
   const navigate = useNavigate();
   const { couples } = useApp();
+  const { t } = useT();
   useEffect(() => { if (open) setQ(''); }, [open]);
   const results = useMemo(() => {
     const s = q.toLowerCase().trim();
-    const pages = nav.flatMap((g) => g.items).map((i) => ({ kind: 'Écran', label: i.label, sub: g(i.to), to: i.to }));
+    const pages = nav.flatMap((g) => g.items).map((i) => ({ kind: 'Écran', label: t(navKey(i.to)), sub: g(i.to), to: i.to }));
     const pts = couples.map((c) => ({ kind: 'Dossier', label: coupleName(c), sub: `${c.id} · ${c.technique} · ${c.protocol}`, to: `/patients/${c.id}` }));
     const st = straws.map((p) => ({ kind: 'Paillette', label: p.code, sub: `${p.detail} · ${tanks.find((t) => t.id === p.tank)?.name} ${p.canister}/${p.cane}`, to: '/labo/cryobanque' }));
     const all = DEMO ? [...pts, ...pages, ...st] : pages;
     return s ? all.filter((r) => `${r.label} ${r.sub}`.toLowerCase().includes(s)).slice(0, 10) : all.slice(0, 8);
     function g(to: string) { return to; }
-  }, [q, couples]);
+  }, [q, couples, t]);
   const [idx, setIdx] = useState(0);
   useEffect(() => setIdx(0), [q]);
   const go = (to: string) => { navigate(to); onClose(); };
   return (
-    <Modal open={open} onClose={onClose} title="Recherche rapide" width="max-w-xl">
+    <Modal open={open} onClose={onClose} title={t('shell.quickSearch')} width="max-w-xl">
       <div className="flex items-center gap-2 rounded-md border border-line px-3">
         <Search size={15} className="text-muted" />
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={DEMO ? 'Couple, n° de dossier, paillette, écran…' : 'Aller à un écran…'}
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={DEMO ? t('shell.search') : t('shell.goTo')}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(i + 1, results.length - 1)); }
             if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
@@ -133,7 +143,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
             </button>
           </li>
         ))}
-        {results.length === 0 && <li className="px-3 py-6 text-center text-muted">Aucun résultat</li>}
+        {results.length === 0 && <li className="px-3 py-6 text-center text-muted">{t('shell.noResult')}</li>}
       </ul>
     </Modal>
   );
@@ -201,6 +211,7 @@ const CONNECTED = ['/patients', '/stimulation', '/agenda', '/admin/facturation',
 
 export default function Layout() {
   const { dark, setDark, requestWitness } = useApp();
+  const { t } = useT();
   const [palette, setPalette] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const loc = useLocation();
@@ -218,39 +229,39 @@ export default function Layout() {
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMobileNav(false)}>
           <div className="absolute inset-0 bg-slate-950/50" />
           <aside className="absolute inset-y-0 left-0 w-[280px] bg-panel shadow-modal" onClick={(e) => e.stopPropagation()}>
-            <button className="absolute right-3 top-4 rounded p-1 text-muted" onClick={() => setMobileNav(false)} aria-label="Fermer le menu"><X size={18} /></button>
+            <button className="absolute right-3 top-4 rounded p-1 text-muted" onClick={() => setMobileNav(false)} aria-label={t('shell.closeMenu')}><X size={18} /></button>
             <Sidebar onNavigate={() => setMobileNav(false)} />
           </aside>
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-panel/90 px-4 backdrop-blur">
-          <button className="rounded p-1.5 text-muted hover:bg-sunken lg:hidden" onClick={() => setMobileNav(true)} aria-label="Ouvrir le menu"><Menu size={18} /></button>
+          <button className="rounded p-1.5 text-muted hover:bg-sunken lg:hidden" onClick={() => setMobileNav(true)} aria-label={t('shell.openMenu')}><Menu size={18} /></button>
           <button onClick={() => setPalette(true)} className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md border border-line bg-canvas px-3 text-left text-muted hover:border-brand-300 md:max-w-md">
-            <Search size={15} /><span className="truncate">Rechercher un couple, dossier, paillette…</span>
+            <Search size={15} /><span className="truncate">{DEMO ? t('shell.search') : t('shell.goTo')}</span>
             <kbd className="num ml-auto hidden rounded border border-line px-1.5 text-[10px] sm:block">⌘K</kbd>
           </button>
           <div className="ml-auto flex items-center gap-1.5">
             <Button className="hidden md:inline-flex" icon={<ScanLine size={15} />}
-              onClick={() => requestWitness({ step: 'Contrôle ponctuel', detail: 'Vérification identité patiente ↔ échantillon', expected: ['PAT-AMP-24-0318', 'TUBE-24-0318-S1'] })}>Scanner témoin</Button>
-            <button className="relative rounded-md p-2 text-muted hover:bg-sunken" aria-label="Alertes" onClick={() => navigate('/')}>
+              onClick={() => requestWitness({ step: 'Contrôle ponctuel', detail: 'Vérification identité patiente ↔ échantillon', expected: ['PAT-AMP-24-0318', 'TUBE-24-0318-S1'] })}>{t('shell.witnessScan')}</Button>
+            <button className="relative rounded-md p-2 text-muted hover:bg-sunken" aria-label={t('shell.alerts')} onClick={() => navigate('/')}>
               <Bell size={17} /><span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500" />
             </button>
-            <button className="rounded-md p-2 text-muted hover:bg-sunken" onClick={() => setDark(!dark)} aria-label="Changer de thème">{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
-            <Button variant="primary" icon={<Plus size={15} />} onClick={() => navigate('/patients?new=1')}><span className="hidden sm:inline">Nouveau cycle</span></Button>
+            <button className="rounded-md p-2 text-muted hover:bg-sunken" onClick={() => setDark(!dark)} aria-label={t('shell.theme')}>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
+            <Button variant="primary" icon={<Plus size={15} />} onClick={() => navigate('/patients?new=1')}><span className="hidden sm:inline">{t('shell.newCycle')}</span></Button>
           </div>
         </header>
         <ConnectionBanner />
         <main id="main" className="flex-1 overflow-y-auto">
           {!DEMO && loc.pathname !== '/' && !CONNECTED.some((p) => loc.pathname.startsWith(p)) && (
             <div role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-              Module en démonstration : il affiche des données fictives et n'est pas encore relié à la base. Modules reliés : tableau de bord, agenda, dossiers, consultations, monitoring, bloc, laboratoire, cryobanque, β-hCG, témoin, consentements, facturation.
+              {t('shell.demoBanner')}
             </div>
           )}
           <div className="mx-auto max-w-[1440px] px-4 py-5 md:px-6"><Outlet /></div>
           <footer className="mx-auto flex max-w-[1440px] flex-wrap justify-between gap-2 px-6 pb-6 text-[11px] text-muted">
-            <span>ARTIS PMA · {DEMO ? 'version de démonstration' : 'connecté au serveur'}</span>
-            <span>{DEMO ? 'Données fictives' : 'Accès journalisés · session de 8 h'}</span>
+            <span>ARTIS PMA · {DEMO ? t('shell.footerDemo') : t('shell.footerLive')}</span>
+            <span>{DEMO ? t('shell.footerRightDemo') : t('shell.footerRightLive')}</span>
           </footer>
         </main>
       </div>
