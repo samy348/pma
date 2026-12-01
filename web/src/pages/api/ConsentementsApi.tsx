@@ -9,7 +9,7 @@ import { useT, type Key } from '../../i18n';
 
 const sKey = (s: string) => `cons.s.${s}` as Key;
 
-export const typeLabel: Record<ConsentType, string> = { PRISE_EN_CHARGE: 'Prise en charge', ICSI: 'ICSI', CONSERVATION: 'Conservation annuelle', DEVENIR_EMBRYONS: 'Devenir des embryons', DON: 'Don de gamètes' };
+export const typeLabel: Record<ConsentType, string> = { PRISE_EN_CHARGE: 'Prise en charge', ICSI: 'ICSI', CONSERVATION: 'Conservation annuelle', DEVENIR_EMBRYONS: 'Devenir des embryons', DON: 'Don de gamètes', PGT: 'Diagnostic préimplantatoire (PGT)' };
 export const statusMeta: Record<string, { label: string; tone: Tone }> = {
   A_RECUEILLIR: { label: 'À recueillir', tone: 'warn' }, ENVOYE: { label: 'Relance envoyée', tone: 'info' }, ECHU: { label: 'Échu', tone: 'bad' },
   SIGNE: { label: 'Signé', tone: 'good' }, REFUSE: { label: 'Refusé', tone: 'neutral' }, EXPIRE: { label: 'Expiré', tone: 'bad' }, AUCUN: { label: 'Aucun', tone: 'neutral' },

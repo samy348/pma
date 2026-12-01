@@ -5,6 +5,7 @@ import { api, type ApiDossier, type ApiStraw, type ApiTank, type ApiWitness, typ
 import { useAsync } from '../../lib/useAsync';
 import { useApp } from '../../lib/store';
 import { Alert, Badge, Button, Card, Field, Modal, PageHeader, Progress, Table, Td, inputCls, cx } from '../../components/ui';
+import { PgtBadge, pgtBlocks, pgtNeedsAck } from '../../components/pgt';
 import { WitnessDialog } from '../../components/WitnessDialog';
 import { statusMeta as consentMeta } from './ConsentementsApi';
 
@@ -63,7 +64,7 @@ export default function CryobanqueApi() {
               <tr key={s.id}>
                 <Td className="num font-semibold">{s.code}</Td>
                 <Td><Link to={`/patients/${s.dossier.id}`} className="hover:underline">{s.dossier.woman.firstName} {s.dossier.woman.lastName}{s.dossier.partner && ` & ${s.dossier.partner.firstName}`}</Link><div className="num text-[11px] text-muted">{s.dossier.number}</div></Td>
-                <Td><Badge tone={s.type === 'EMBRYON' ? 'violet' : s.type === 'OVOCYTE' ? 'info' : 'neutral'}>{typeLabel[s.type]}</Badge><div className="text-[11px] text-muted">{s.detail}</div></Td>
+                <Td><Badge tone={s.type === 'EMBRYON' ? 'violet' : s.type === 'OVOCYTE' ? 'info' : 'neutral'}>{typeLabel[s.type]}</Badge><div className="text-[11px] text-muted">{s.detail}</div>{s.pgt && <div className="mt-0.5"><PgtBadge pgt={s.pgt} /></div>}</Td>
                 <Td className="num text-xs">{s.tank.code} / {s.canister} / canne {s.cane} / #{s.position}</Td>
                 <Td className="num">{new Date(s.frozenAt).toLocaleDateString('fr-FR')}</Td>
                 <Td>{s.conservation ? <Badge tone={consentMeta[s.conservation]?.tone ?? 'neutral'}>{consentMeta[s.conservation]?.label ?? s.conservation}</Badge> : <span className="text-xs text-muted">—</span>}</Td>
@@ -133,7 +134,7 @@ function ReadingDialog({ tank, onClose, onDone }: { tank: ApiTank; onClose: () =
 }
 
 export interface DepositPreset { dossier?: ApiDossier; type?: StrawType; detail?: string; code?: string }
-export function DepositDialog({ tanks, onClose, onDone, preset }: { tanks: ApiTank[]; onClose: () => void; onDone: () => void; preset?: DepositPreset }) {
+export function DepositDialog({ tanks, onClose, onDone, preset }: { tanks: ApiTank[]; onClose: () => void; onDone: (straw?: ApiStraw) => void; preset?: DepositPreset }) {
   const { toast } = useApp();
   const usable = tanks.filter((t) => t.status === 'ACTIVE' || t.status === 'QUARANTAINE');
   const [q, setQ] = useState('');
@@ -156,9 +157,9 @@ export function DepositDialog({ tanks, onClose, onDone, preset }: { tanks: ApiTa
   const deposit = async (w: ApiWitness) => {
     setWitnessing(false); setError('');
     try {
-      await api.post('/straws', { code: f.code.trim(), dossierId: dossier!.id, type: f.type, detail: f.detail || undefined, frozenAt: f.frozenAt, tankId: f.tankId, canister: f.canister, cane: f.cane, position: Number(f.position), witnessEventId: w.id });
+      const created = await api.post<ApiStraw>('/straws', { code: f.code.trim(), dossierId: dossier!.id, type: f.type, detail: f.detail || undefined, frozenAt: f.frozenAt, tankId: f.tankId, canister: f.canister, cane: f.cane, position: Number(f.position), witnessEventId: w.id });
       toast(`Paillette ${f.code} déposée · contrôle témoin tracé`);
-      onDone();
+      onDone(created);
     } catch (e) { setError((e as Error).message); }
   };
 
@@ -202,15 +203,17 @@ function ReleaseDialog({ straw, onClose, onDone }: { straw: ApiStraw; onClose: (
   const [reason, setReason] = useState('');
   const [witnessing, setWitnessing] = useState(false);
   const [error, setError] = useState('');
+  const [pgtAck, setPgtAck] = useState(false);
+  const pgtStop = status === 'DECONGELEE' && !!straw.pgt && pgtBlocks(straw.pgt.result);
   const release = async (w: ApiWitness) => {
     setWitnessing(false); setError('');
-    try { await api.post(`/straws/${straw.id}/release`, { status, witnessEventId: w.id, reason: reason || undefined }); toast(`${straw.code} : ${releaseLabel[status].toLowerCase()} enregistrée`); onDone(); }
+    try { await api.post(`/straws/${straw.id}/release`, { status, witnessEventId: w.id, reason: reason || undefined, pgtAck: pgtAck || undefined }); toast(`${straw.code} : ${releaseLabel[status].toLowerCase()} enregistrée`); onDone(); }
     catch (e) { setError((e as Error).message); }
   };
   return (
     <>
       <Modal open={!witnessing} onClose={onClose} title={`Sortie de cuve · ${straw.code}`}
-        footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant={status === 'DETRUITE' ? 'danger' : 'primary'} onClick={() => setWitnessing(true)}>Passer au double contrôle</Button></>}>
+        footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant={status === 'DETRUITE' ? 'danger' : 'primary'} disabled={pgtStop || (status === 'DECONGELEE' && pgtNeedsAck(straw.pgt?.result) && !pgtAck)} onClick={() => setWitnessing(true)}>Passer au double contrôle</Button></>}>
         <p className="text-[13px]">{straw.dossier.woman.firstName} {straw.dossier.woman.lastName} · {typeLabel[straw.type]} {straw.detail} · <span className="num">{straw.tank.code}/{straw.canister}/{straw.cane}/#{straw.position}</span></p>
         <div className="mt-3 space-y-1.5">
           {(Object.keys(releaseLabel) as (keyof typeof releaseLabel)[]).map((s) => (
@@ -219,6 +222,13 @@ function ReleaseDialog({ straw, onClose, onDone }: { straw: ApiStraw; onClose: (
             </label>
           ))}
         </div>
+        {status === 'DECONGELEE' && straw.pgt && (
+          <div className="mt-3 rounded border border-line p-2 text-[12px]">
+            <div className="flex items-center gap-2"><PgtBadge pgt={straw.pgt} /><span className="num text-muted">{straw.pgt.tubeCode}</span>{straw.pgt.detail && <span>· {straw.pgt.detail}</span>}</div>
+            {pgtStop && <p className="mt-1 text-rose-700 dark:text-rose-300">{straw.pgt.result ? 'Embryon non transférable : décongélation impossible.' : 'Résultat du laboratoire de génétique en attente : décongélation impossible.'}</p>}
+            {pgtNeedsAck(straw.pgt.result) && <label className="mt-1 flex items-start gap-2"><input type="checkbox" checked={pgtAck} onChange={(e) => setPgtAck(e.target.checked)} className="mt-0.5" /><span>Le couple a été informé du résultat et accepte la décongélation de cet embryon.</span></label>}
+          </div>
+        )}
         {status === 'DETRUITE' && <p className="mt-2 rounded bg-rose-50 p-2 text-[11px] text-rose-800 dark:bg-rose-950/30 dark:text-rose-200">Possible uniquement si le couple a signé un arrêt de conservation, confirmé après le délai de réflexion.</p>}
         <Field label="Motif / commentaire"><input id="rel-reason" className={cx(inputCls, 'mt-3')} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="ex. TEC du 02/12" /></Field>
         {error && <p role="alert" className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}

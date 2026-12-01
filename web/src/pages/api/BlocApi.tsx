@@ -9,6 +9,7 @@ import { useApp } from '../../lib/store';
 import { hhmm } from '../../lib/time';
 import { Alert, Badge, Button, Card, Field, PageHeader, Tabs, Toggle, inputCls, cx } from '../../components/ui';
 import { PatientBanner } from '../../components/patient';
+import { PgtBadge, pgtNeedsAck } from '../../components/pgt';
 import { WitnessDialog } from '../../components/WitnessDialog';
 
 const CHECKS = [
@@ -110,7 +111,7 @@ function Transfert() {
   const c = list.data?.find((x) => x.id === selId) ?? list.data?.[0];
   const tec = c?.technique === 'TEC';
   const thawed = useAsync(() => (c && tec ? api.get<ApiStraw[]>(`/straws?dossierId=${c.dossier.id}&status=DECONGELEE`) : Promise.resolve([] as ApiStraw[])), [c?.id]);
-  const candidates = tec ? (thawed.data ?? []).map((s) => ({ id: s.id, label: `${s.code} · ${s.detail ?? ''}` })) : (c?.embryos ?? []).filter((e) => e.fate === 'TRANSFERT').map((e) => ({ id: e.label, label: `${e.label} · ${e.grade ?? ''} (J${e.day})` }));
+  const candidates = tec ? (thawed.data ?? []).map((s) => ({ id: s.id, label: `${s.code} · ${s.detail ?? ''}`, pgt: s.pgt })) : (c?.embryos ?? []).filter((e) => e.fate === 'TRANSFERT').map((e) => ({ id: e.label, label: `${e.label} · ${e.grade ?? ''} (J${e.day})`, pgt: null as ApiStraw['pgt'] }));
   const [chosen, setChosen] = useState<string[]>([]);
   const [catheter, setCatheter] = useState('Wallace souple');
   const [difficulty, setDifficulty] = useState<'FACILE' | 'DIFFICILE' | 'TRES_DIFFICILE'>('FACILE');
@@ -118,13 +119,16 @@ function Transfert() {
   const [witnessing, setWitnessing] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState<{ name: string; hcgDueAt: string } | null>(null);
-  useEffect(() => { setChosen([]); setJustification(''); setError(''); }, [c?.id]);
-  const ready = chosen.length > 0 && (chosen.length === 1 || justification.trim().length >= 10);
+  useEffect(() => { setChosen([]); setJustification(''); setError(''); setPgtAck(false); }, [c?.id]);
+  const [pgtAck, setPgtAck] = useState(false);
+  const pgtSpecial = candidates.filter((x) => chosen.includes(x.id) && pgtNeedsAck(x.pgt?.result));
+  const needsJustification = chosen.length > 1 || pgtSpecial.length > 0;
+  const ready = chosen.length > 0 && (!needsJustification || justification.trim().length >= 10) && (!pgtSpecial.length || pgtAck);
 
   const submit = async (w: ApiWitness) => {
     setWitnessing(false); setError('');
     try {
-      const r = await api.post<{ hcgDueAt: string }>(`/cycles/${c!.id}/transfer`, { ...(tec ? { strawIds: chosen } : { embryoLabels: chosen }), catheter, difficulty, justification: justification || undefined, witnessEventId: w.id });
+      const r = await api.post<{ hcgDueAt: string }>(`/cycles/${c!.id}/transfer`, { ...(tec ? { strawIds: chosen } : { embryoLabels: chosen }), catheter, difficulty, justification: justification || undefined, pgtAck: pgtAck || undefined, witnessEventId: w.id });
       toast('Transfert enregistré');
       setDone({ name: name(c!), hcgDueAt: r.hcgDueAt }); setSelId(undefined); void list.reload();
     } catch (e) { setError((e as Error).message); }
@@ -147,13 +151,19 @@ function Transfert() {
                   <div className="space-y-1.5">
                     {candidates.map((x) => (
                       <label key={x.id} className={cx('flex cursor-pointer items-center gap-2 rounded border px-3 py-2 text-[13px]', chosen.includes(x.id) ? 'border-brand-600 bg-brand-50 dark:bg-brand-900/30' : 'border-line')}>
-                        <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={chosen.includes(x.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, x.id] : chosen.filter((y) => y !== x.id))} />{x.label}
+                        <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={chosen.includes(x.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, x.id] : chosen.filter((y) => y !== x.id))} />{x.label}{x.pgt && <span className="ml-auto"><PgtBadge pgt={x.pgt} /></span>}
                       </label>
                     ))}
                   </div>
                 )}
-                {chosen.length > 1 && (
-                  <Field label="Justification du transfert de plusieurs embryons (obligatoire)"><textarea id="tr-just" className={cx(inputCls, 'mt-3 h-16 py-2')} value={justification} onChange={(e) => setJustification(e.target.value)} placeholder="ex. 3ᵉ échec, âge 41 ans, décision RCP du…" /></Field>
+                {pgtSpecial.length > 0 && (
+                  <label className="mt-3 flex items-start gap-2 rounded border border-amber-300 bg-amber-50 p-2 text-[12px] dark:border-amber-800 dark:bg-amber-950/30">
+                    <input type="checkbox" checked={pgtAck} onChange={(e) => setPgtAck(e.target.checked)} className="mt-0.5" />
+                    <span>Résultat PGT {pgtSpecial.map((x) => x.pgt?.result === 'MOSAIQUE' ? 'mosaïque' : 'non concluant').join(', ')} : le couple a été informé et accepte le transfert. Justification écrite ci-dessous.</span>
+                  </label>
+                )}
+                {needsJustification && (
+                  <Field label={chosen.length > 1 ? 'Justification du transfert de plusieurs embryons (obligatoire)' : 'Justification (obligatoire)'}><textarea id="tr-just" className={cx(inputCls, 'mt-3 h-16 py-2')} value={justification} onChange={(e) => setJustification(e.target.value)} placeholder="ex. 3ᵉ échec, âge 41 ans, décision RCP du…" /></Field>
                 )}
               </Card>
               <Card title="Geste">

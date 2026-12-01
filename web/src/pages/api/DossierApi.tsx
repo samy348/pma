@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, LayoutDashboard, Stethoscope, Play } from 'lucide-react';
-import { api, type ApiConsultation, type ApiCycleDetail, type ApiDossier, type ApiStaffDecision, type ApiVitals } from '../../lib/api';
+import { api, type ApiConsultation, type ApiCycleDetail, type ApiDossier, type ApiStaffDecision, type ApiVitals, type ApiPgtBiopsy } from '../../lib/api';
+import { PgtBadge } from '../../components/pgt';
 import { decisionLabel } from './StaffApi';
 import { toCouple } from '../../lib/adapters';
 import { useAsync } from '../../lib/useAsync';
@@ -13,7 +14,7 @@ import { CycleStepper, PatientBanner } from '../../components/patient';
 import { FollicleChart } from '../../components/charts';
 import { ConsultationsView, type Consult, type Vitals } from '../Consultations';
 
-const consentLabel: Record<string, string> = { PRISE_EN_CHARGE: 'Prise en charge', ICSI: 'ICSI', CONSERVATION: 'Conservation (annuel)', DEVENIR_EMBRYONS: 'Devenir des embryons', DON: 'Don de gamètes' };
+const consentLabel: Record<string, string> = { PRISE_EN_CHARGE: 'Prise en charge', ICSI: 'ICSI', CONSERVATION: 'Conservation (annuel)', DEVENIR_EMBRYONS: 'Devenir des embryons', DON: 'Don de gamètes', PGT: 'Diagnostic préimplantatoire' };
 
 export default function DossierApi() {
   const { id = '' } = useParams();
@@ -74,6 +75,7 @@ function Synthese({ d, c, cycle, onChanged }: { d: ApiDossier; c: Couple; cycle:
           )}
         </Card>
         <StaffDecisions dossierId={d.id} />
+        <PgtCard dossierId={d.id} />
       </div>
       <div className="space-y-4">
         <Card title="Identité & projet">
@@ -101,6 +103,25 @@ function Synthese({ d, c, cycle, onChanged }: { d: ApiDossier; c: Couple; cycle:
     </div>
   );
 }
+function PgtCard({ dossierId }: { dossierId: string }) {
+  const { me } = useAuth();
+  const allowed = !!me && ['MEDECIN', 'EMBRYOLOGISTE', 'COORDINATRICE', 'DIRECTION'].includes(me.role);
+  const { data } = useAsync(() => (allowed ? api.get<ApiPgtBiopsy[]>(`/dossiers/${dossierId}/pgt`) : Promise.resolve([])), [dossierId, allowed]);
+  if (!allowed || !data?.length) return null;
+  return (
+    <Card title="Diagnostic préimplantatoire" actions={<Link to="/labo/pgt" className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300">PGT</Link>} bodyClass="p-0">
+      <ul className="divide-y divide-line text-[13px]">
+        {data.map((b) => (
+          <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+            <span><b>{b.embryo?.label}</b> · {b.embryo?.grade} <span className="num text-[11px] text-muted">{b.straw?.code ?? b.tubeCode}</span>{b.resultDetail && <span className="text-xs text-muted"> · {b.resultDetail}</span>}</span>
+            <PgtBadge pgt={b} />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function StaffDecisions({ dossierId }: { dossierId: string }) {
   const { me } = useAuth();
   const allowed = !!me && ['MEDECIN', 'EMBRYOLOGISTE', 'COORDINATRICE', 'DIRECTION'].includes(me.role);
