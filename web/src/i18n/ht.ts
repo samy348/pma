@@ -347,6 +347,7 @@ export const ht: Record<Key, string> = {
   'cons.t.ICSI': 'ICSI',
   'cons.t.CONSERVATION': 'Konsèvasyon chak ane',
   'cons.t.DEVENIR_EMBRYONS': 'Desten anbriyon yo',
+  'cons.t.PGT': 'Dyagnostik anvan implantasyon (PGT)',
   'cons.t.DON': 'Don gamèt',
   'cons.s.A_RECUEILLIR': 'Pou ranmase',
   'cons.s.ENVOYE': 'Rapèl voye',
