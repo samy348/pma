@@ -223,7 +223,7 @@ export async function cycleRoutes(app: FastifyInstance) {
 }
 
 /** Date conseillée du dosage de β-hCG : J+11 après un blastocyste (J5/J6), J+14 après un embryon J2/J3. */
-function hcgDueDate(c: { transferAt: Date | null; transferDetails: unknown }) {
+export function hcgDueDate(c: { transferAt: Date | null; transferDetails: unknown }) {
   if (!c.transferAt) return null;
   const day = (c.transferDetails as { embryoDay?: number } | null)?.embryoDay ?? 5;
   return new Date(c.transferAt.getTime() + (day >= 5 ? 11 : 14) * 86_400_000);

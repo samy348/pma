@@ -90,6 +90,7 @@ function Synthese({ d, c, cycle, onChanged }: { d: ApiDossier; c: Couple; cycle:
             <Row k="Référent" v={d.referent?.name ?? '—'} />
           </dl>
         </Card>
+        <PortalAccess d={d} />
         <Card title="Bilan">
           <div className="grid grid-cols-3 gap-2"><Metric label="AMH" value={d.amh ?? '—'} unit="ng/mL" /><Metric label="CFA" value={d.cfa ?? '—'} /><Metric label="IMC" value={d.bmi ?? '—'} /></div>
         </Card>
@@ -103,6 +104,59 @@ function Synthese({ d, c, cycle, onChanged }: { d: ApiDossier; c: Couple; cycle:
     </div>
   );
 }
+function PortalAccess({ d }: { d: ApiDossier }) {
+  const people = [d.woman, d.partner].filter((p): p is NonNullable<typeof p> => !!p);
+  return (
+    <Card title="Portail patient" actions={<Link to="/portail" className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300">Aide</Link>}>
+      <div className="space-y-3">{people.map((p) => <PortalPerson key={p.id} id={p.id} name={`${p.firstName} ${p.lastName}`} />)}</div>
+    </Card>
+  );
+}
+
+interface PortalState { account: { id: string; phone: string; active: boolean; lastLoginAt: string | null } | null; smsConfigured: boolean; suggestedPhone: string | null }
+function PortalPerson({ id, name }: { id: string; name: string }) {
+  const { me } = useAuth();
+  const { toast } = useApp();
+  const { data, reload } = useAsync(() => api.get<PortalState>(`/patients/${id}/portal`), [id]);
+  const [editing, setEditing] = useState(false);
+  const [phone, setPhone] = useState('');
+  const canManage = !!me && ['ACCUEIL', 'COORDINATRICE', 'DIRECTION', 'MEDECIN', 'ADMIN'].includes(me.role);
+  if (!data) return null;
+  const a = data.account;
+  const open = async () => {
+    try {
+      const r = await api.post<{ smsError: string | null }>(`/patients/${id}/portal`, { phone });
+      toast(r.smsError ? `Accès ouvert, mais SMS non envoyé : ${r.smsError}` : `Accès au portail ouvert pour ${name}`, r.smsError ? 'bad' : undefined);
+      setEditing(false); void reload();
+    } catch (e) { toast((e as Error).message, 'bad'); }
+  };
+  const close = async () => {
+    try { await api.post(`/patients/${id}/portal/disable`); toast(`Accès au portail fermé pour ${name}`); void reload(); } catch (e) { toast((e as Error).message, 'bad'); }
+  };
+  return (
+    <div className="text-[13px]" data-portal={id}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-medium">{name}</span>
+        {a?.active ? <Badge tone="good">Actif</Badge> : a ? <Badge tone="neutral">Fermé</Badge> : <Badge tone="neutral">Aucun accès</Badge>}
+      </div>
+      {a && <p className="text-xs text-muted"><span className="num">{a.phone}</span> · {a.lastLoginAt ? `dernière connexion le ${new Date(a.lastLoginAt).toLocaleDateString('fr-FR')}` : 'jamais connecté(e)'}</p>}
+      {canManage && !editing && (
+        <div className="mt-1 flex gap-2">
+          {(!a || !a.active) && <Button size="sm" onClick={() => { setPhone(a?.phone ?? data.suggestedPhone ?? ''); setEditing(true); }}>Ouvrir l’accès</Button>}
+          {a?.active && <><Button size="sm" variant="ghost" onClick={() => { setPhone(a.phone); setEditing(true); }}>Changer de numéro</Button><Button size="sm" variant="ghost" onClick={close}>Fermer l’accès</Button></>}
+        </div>
+      )}
+      {editing && (
+        <div className="mt-2 space-y-2 rounded border border-line p-2">
+          <Field label="Téléphone (reçoit le code de connexion)"><input id={`portal-phone-${id}`} className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="3700 0000" /></Field>
+          {!data.smsConfigured && <p className="text-xs text-amber-700 dark:text-amber-300">Envoi de SMS non configuré sur le serveur : la patiente ne pourra pas recevoir de code.</p>}
+          <div className="flex gap-2"><Button size="sm" variant="primary" disabled={phone.replace(/\D/g, '').length < 8} onClick={open}>Enregistrer</Button><Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Annuler</Button></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PgtCard({ dossierId }: { dossierId: string }) {
   const { me } = useAuth();
   const allowed = !!me && ['MEDECIN', 'EMBRYOLOGISTE', 'COORDINATRICE', 'DIRECTION'].includes(me.role);

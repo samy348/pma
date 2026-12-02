@@ -6,12 +6,18 @@ import { env } from '../env.js';
 import { forbidden } from './errors.js';
 
 export interface AuthUser { sub: string; clinicId: string; role: Role; name: string }
+/** Jeton du portail patient : distinct des comptes du personnel (champ kind). */
+export interface PatientClaims { kind: 'patient'; sub: string; patientId: string; clinicId: string }
+export const patientOf = (req: FastifyRequest) => req.user as unknown as PatientClaims;
 
 declare module '@fastify/jwt' {
   interface FastifyJWT { payload: AuthUser; user: AuthUser }
 }
 declare module 'fastify' {
-  interface FastifyInstance { authenticate: (req: FastifyRequest, reply: FastifyReply) => Promise<void> }
+  interface FastifyInstance {
+    authenticate: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+    authenticatePatient: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  }
 }
 
 export const authPlugin = fp(async (app: FastifyInstance) => {
@@ -20,8 +26,18 @@ export const authPlugin = fp(async (app: FastifyInstance) => {
     try {
       await req.jwtVerify();
     } catch {
-      reply.code(401).send({ error: 'Session expirée ou absente : reconnectez-vous' });
+      return reply.code(401).send({ error: 'Session expirée ou absente : reconnectez-vous' });
     }
+    // Un jeton du portail patient n'ouvre jamais les routes du personnel.
+    if ((req.user as unknown as { kind?: string }).kind === 'patient') return reply.code(401).send({ error: 'Session expirée ou absente : reconnectez-vous' });
+  });
+  app.decorate('authenticatePatient', async (req: FastifyRequest, reply: FastifyReply) => {
+    try {
+      await req.jwtVerify();
+    } catch {
+      return reply.code(401).send({ error: 'Session expirée : reconnectez-vous' });
+    }
+    if ((req.user as unknown as { kind?: string }).kind !== 'patient') return reply.code(401).send({ error: 'Session expirée : reconnectez-vous' });
   });
 });
 

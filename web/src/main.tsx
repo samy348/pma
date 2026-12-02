@@ -24,6 +24,8 @@ import AndrologieApi from './pages/api/AndrologieApi';
 import VigilanceApi from './pages/api/VigilanceApi';
 import StaffApi from './pages/api/StaffApi';
 import PgtApi from './pages/api/PgtApi';
+import PatientPortal from './pages/portal/PatientPortal';
+import PortalInfo from './pages/api/PortalInfo';
 import StatsApi from './pages/api/StatsApi';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
@@ -45,6 +47,7 @@ createRoot(document.getElementById('root')!).render(
         <AuthProvider>
         <Routes>
           <Route path="connexion" element={<Login />} />
+          {!DEMO && <Route path="p" element={<PatientPortal />} />}
           <Route element={<RequireAuth><Layout /></RequireAuth>}>
             <Route index element={DEMO ? <Dashboard /> : <DashboardApi />} />
             <Route path="agenda" element={DEMO ? <Agenda /> : <AgendaApi />} />
@@ -66,7 +69,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="admin/vigilance" element={DEMO ? <VigilancePage /> : <VigilanceApi />} />
             <Route path="admin/registre" element={DEMO ? <Registry /> : <StatsApi />} />
             <Route path="admin/facturation" element={DEMO ? <Billing /> : <FacturationApi />} />
-            <Route path="portail" element={<Portal />} />
+            <Route path="portail" element={DEMO ? <Portal /> : <PortalInfo />} />
             <Route path="*" element={DEMO ? <Dashboard /> : <DashboardApi />} />
           </Route>
         </Routes>
