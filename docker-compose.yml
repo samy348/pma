@@ -27,6 +27,11 @@ services:
       DATABASE_URL: postgresql://artis:${DB_PASSWORD}@db:5432/artis?schema=public
       JWT_SECRET: ${JWT_SECRET:?définir JWT_SECRET}
       CORS_ORIGIN: https://${ARTIS_HOST:-artis.clinique.lan}
+      SMS_PROVIDER: ${SMS_PROVIDER:-console}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+      PORTAL_URL: ${PORTAL_URL:-}
       BACKUP_DIR: /backups
     volumes:
       - backups:/backups:ro          # lecture seule : l'API affiche l'état des sauvegardes

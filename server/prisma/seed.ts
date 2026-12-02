@@ -15,7 +15,7 @@ async function main() {
   if (process.env.NODE_ENV === 'production') throw new Error('Seed interdit en production');
 
   // Remise à zéro (les tables en ajout seul sont vidées par TRUNCATE, qui ne déclenche pas les triggers ligne)
-  await prisma.$executeRawUnsafe(`TRUNCATE "PgtBiopsy","PgtShipment","StaffCase","StaffMeeting","AdverseEvent","SpermAnalysis","PregnancyEcho","IdempotencyRecord","Payment","InvoiceLine","Invoice","Tariff","AuditLog","WitnessEvent","Appointment","Consent","Straw","TankReading","Tank","Embryo","HcgResult","Scan","Cycle","Consultation","Dossier","Patient","Counter","User","Clinic" RESTART IDENTITY CASCADE`);
+  await prisma.$executeRawUnsafe(`TRUNCATE "PatientOtp","PatientAccount","PgtBiopsy","PgtShipment","StaffCase","StaffMeeting","AdverseEvent","SpermAnalysis","PregnancyEcho","IdempotencyRecord","Payment","InvoiceLine","Invoice","Tariff","AuditLog","WitnessEvent","Appointment","Consent","Straw","TankReading","Tank","Embryo","HcgResult","Scan","Cycle","Consultation","Dossier","Patient","Counter","User","Clinic" RESTART IDENTITY CASCADE`);
 
   const clinic = await prisma.clinic.create({ data: { name: 'Centre de Fertilité Démo · Pétion-Ville', address: 'Pétion-Ville, Haïti', phone: '+509 0000 0000' } });
   const hash = await bcrypt.hash(DEMO_PASSWORD, 12);
@@ -38,7 +38,9 @@ async function main() {
   };
 
   // 1. Couple en stimulation (ICSI)
-  const w1 = await p('Fabienne', 'Charles', '1991-03-12', 'F', { bloodGroup: 'O+', idDocType: 'CIN', idDocNo: '00-00-00-0000-00-00001' });
+  const w1 = await p('Fabienne', 'Charles', '1991-03-12', 'F', { bloodGroup: 'O+', idDocType: 'CIN', idDocNo: '00-00-00-0000-00-00001', phone: '+509 3700 0001' });
+  // Accès au portail patient (connexion par code SMS ; en mode console, le code apparaît dans les journaux de l'API)
+  await prisma.patientAccount.create({ data: { clinicId: clinic.id, patientId: w1.id, phone: '+50937000001', locale: 'ht', createdBy: 'seed' } });
   const m1 = await p('Wilson', 'Charles', '1988-07-02', 'M', { bloodGroup: 'A+' });
   const d1 = await dossier({ projectType: 'COUPLE', womanId: w1.id, partnerId: m1.id, indication: 'Infertilité masculine (OATS modérée)', amh: 2.4, cfa: 14, bmi: 23.1 });
   const c1 = await prisma.cycle.create({ data: { clinicId: clinic.id, dossierId: d1.id, attempt: 1, technique: 'ICSI', protocol: 'Antagoniste', stage: 'STIMULATION', startedAt: d(-9) } });
@@ -110,7 +112,7 @@ async function main() {
   const w8 = await p('Sabine', 'Alexis', '1991-01-30', 'F', { bloodGroup: 'O+' });
   const m8 = await p('Patrick', 'Alexis', '1988-04-11', 'M');
   const d8 = await dossier({ projectType: 'COUPLE', womanId: w8.id, partnerId: m8.id, indication: 'Insuffisance ovarienne débutante · 3ᵉ tentative', amh: 1.0, cfa: 7, bmi: 22.0 });
-  const g8 = await prisma.cycle.create({ data: { clinicId: clinic.id, dossierId: d8.id, attempt: 3, technique: 'FIV', protocol: 'Agoniste court', stage: 'GROSSESSE', startedAt: d(-60), oocytes: 9, mii: 7, fertilized: 6, opuAt: d(-43), transferAt: d(-38), embryosTransferred: 2, transferDetails: { items: ['E1 4AB', 'E2 3BB'], embryoDay: 5, justification: '3ᵉ tentative, réserve ovarienne basse · décision RCP' }, outcome: 'GROSSESSE_EVOLUTIVE' } });
+  const g8 = await prisma.cycle.create({ data: { clinicId: clinic.id, dossierId: d8.id, attempt: 3, technique: 'FIV', protocol: 'Agoniste court', stage: 'GROSSESSE', startedAt: d(-60), oocytes: 9, mii: 7, fertilized: 6, opuAt: d(-43), transferAt: at(-38, 9), embryosTransferred: 2, transferDetails: { items: ['E1 4AB', 'E2 3BB'], embryoDay: 5, justification: '3ᵉ tentative, réserve ovarienne basse · décision RCP' }, outcome: 'GROSSESSE_EVOLUTIVE' } });
   await embryosOf(g8.id, ['4AB', '3BB', '2BC']);
   await prisma.hcgResult.createMany({ data: [{ cycleId: g8.id, value: 310, takenAt: d(-27, 8) }, { cycleId: g8.id, value: 820, takenAt: d(-25, 8) }] });
   await prisma.pregnancyEcho.create({ data: { cycleId: g8.id, performedAt: d(-10, 10), sacs: 2, embryos: 2, heartbeat: true, crlMm: 7.2, bpm: 138, notes: 'Grossesse bichoriale biamniotique', authorId: md.id } });
@@ -229,7 +231,7 @@ async function main() {
   await prisma.adverseEvent.create({ data: { clinicId: clinic.id, number: `EI-${yy}-002`, type: 'COMPLICATION_PONCTION', severity: 'GRAVE', occurredAt: d(-3, 11), dossierId: d1.id, description: 'Saignement vaginal abondant après ponction ovocytaire, nécessitant une surveillance de 6 heures et une suture.', immediateActions: 'Compression, suture, surveillance hémodynamique, NFS de contrôle normale.', reportDueAt: d(-1, 11), authorId: md.id, createdAt: d(-3, 12) } });
   await prisma.counter.create({ data: { clinicId: clinic.id, key: `EI-${yy}`, value: 2 } });
 
-  console.log(`Démo prête · clinique ${clinic.name}\nComptes : admin@ / medecin@ / embryo@ / coord@ / accueil@ / direction@demo.ht · mot de passe : ${DEMO_PASSWORD}`);
+  console.log(`Démo prête · clinique ${clinic.name}\nComptes : admin@ / medecin@ / embryo@ / coord@ / accueil@ / direction@demo.ht · mot de passe : ${DEMO_PASSWORD}\nPortail patient (#/p) : 3700 0001 · code à 6 chiffres dans les journaux de l’API (SMS_PROVIDER=console)`);
   void admin;
 }
 

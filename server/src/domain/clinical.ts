@@ -95,8 +95,14 @@ export function gaDaysFromCrl(crlMm: number) {
 }
 
 /** Âge gestationnel d'après le transfert : jours écoulés + âge de l'embryon + 14 jours. */
-export function gaDaysFromTransfer(transferAt: Date, embryoDay: number, at = new Date()) {
-  return Math.floor((at.getTime() - transferAt.getTime()) / DAY_MS) + embryoDay + 14;
+/**
+ * Âge gestationnel (jours) d'après le transfert : jours de calendrier écoulés dans le fuseau de la clinique,
+ * et non tranches de 24 h (sinon le terme affiché recule d'un jour avant l'heure du transfert).
+ */
+export function gaDaysFromTransfer(transferAt: Date, embryoDay: number, at = new Date(), tz = 'America/Port-au-Prince') {
+  const ymd = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const days = Math.round((Date.parse(ymd(at)) - Date.parse(ymd(transferAt))) / DAY_MS);
+  return days + embryoDay + 14;
 }
 
 /** Date prévue d'accouchement après FIV : transfert + 266 jours − âge de l'embryon (J5 → +261 j, J3 → +263 j). */
