@@ -25,8 +25,10 @@ import VigilanceApi from './pages/api/VigilanceApi';
 import StaffApi from './pages/api/StaffApi';
 import PgtApi from './pages/api/PgtApi';
 import DecongelationApi from './pages/api/DecongelationApi';
+import RappelsApi from './pages/api/RappelsApi';
 import PatientPortal from './pages/portal/PatientPortal';
 import PortalInfo from './pages/api/PortalInfo';
+import { RappelsDemo } from './pages/Admin';
 import StatsApi from './pages/api/StatsApi';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
@@ -70,6 +72,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="admin/vigilance" element={DEMO ? <VigilancePage /> : <VigilanceApi />} />
             <Route path="admin/registre" element={DEMO ? <Registry /> : <StatsApi />} />
             <Route path="admin/facturation" element={DEMO ? <Billing /> : <FacturationApi />} />
+            <Route path="admin/rappels" element={DEMO ? <RappelsDemo /> : <RappelsApi />} />
             <Route path="portail" element={DEMO ? <Portal /> : <PortalInfo />} />
             <Route path="*" element={DEMO ? <Dashboard /> : <DashboardApi />} />
           </Route>

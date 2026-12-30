@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, LayoutDashboard, Stethoscope, Play } from 'lucide-react';
-import { api, type ApiConsultation, type ApiCycleDetail, type ApiDossier, type ApiStaffDecision, type ApiVitals, type ApiPgtBiopsy } from '../../lib/api';
+import { api, type ApiReminder, type ReminderChannel, type ApiConsultation, type ApiCycleDetail, type ApiDossier, type ApiStaffDecision, type ApiVitals, type ApiPgtBiopsy } from '../../lib/api';
 import { PgtBadge } from '../../components/pgt';
 import { decisionLabel } from './StaffApi';
+import { ReminderTable, channelLabel } from './RappelsApi';
 import { toCouple } from '../../lib/adapters';
 import { useAsync } from '../../lib/useAsync';
 import { useAuth } from '../../lib/auth';
@@ -91,6 +92,7 @@ function Synthese({ d, c, cycle, onChanged }: { d: ApiDossier; c: Couple; cycle:
           </dl>
         </Card>
         <PortalAccess d={d} />
+        <RemindersCard d={d} />
         <Card title="Bilan">
           <div className="grid grid-cols-3 gap-2"><Metric label="AMH" value={d.amh ?? '—'} unit="ng/mL" /><Metric label="CFA" value={d.cfa ?? '—'} /><Metric label="IMC" value={d.bmi ?? '—'} /></div>
         </Card>
@@ -104,6 +106,42 @@ function Synthese({ d, c, cycle, onChanged }: { d: ApiDossier; c: Couple; cycle:
     </div>
   );
 }
+function RemindersCard({ d }: { d: ApiDossier }) {
+  const { me } = useAuth();
+  const { toast } = useApp();
+  const tz = me?.clinic.timezone ?? 'America/Port-au-Prince';
+  const allowed = !!me && ['ACCUEIL', 'COORDINATRICE', 'DIRECTION', 'MEDECIN'].includes(me.role);
+  const rows = useAsync(() => (allowed ? api.get<ApiReminder[]>(`/reminders?dossierId=${d.id}&days=30`) : Promise.resolve([] as ApiReminder[])), [d.id, allowed]);
+  const people = [d.woman, d.partner].filter((p): p is NonNullable<typeof p> => !!p);
+  const [prefs, setPrefs] = useState<Record<string, { channel: ReminderChannel; lang: 'fr' | 'ht' }>>(() => Object.fromEntries(people.map((p) => [p.id, { channel: p.reminderChannel ?? 'SMS', lang: p.lang ?? 'ht' }])));
+  if (!allowed) return null;
+  const save = async (id: string, patch: Partial<{ channel: ReminderChannel; lang: 'fr' | 'ht' }>) => {
+    const next = { ...prefs[id], ...patch };
+    setPrefs({ ...prefs, [id]: next });
+    try { await api.patch(`/patients/${id}/reminder-prefs`, patch); toast('Préférence de rappel enregistrée'); void rows.reload(); } catch (e) { toast((e as Error).message, 'bad'); }
+  };
+  const upcoming = (rows.data ?? []).slice(0, 8);
+  return (
+    <Card title="Rappels SMS & WhatsApp" actions={<Link to="/admin/rappels" className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300">Tous les rappels</Link>} bodyClass="p-0">
+      <div className="space-y-3 px-4 py-3" data-reminder-prefs>
+        {people.map((p) => (
+          <div key={p.id} className="grid grid-cols-2 items-center gap-x-2 gap-y-1 text-[13px]">
+            <span className="font-medium">{p.firstName} {p.lastName}</span>
+            <span className="num text-right text-xs text-muted">{p.phone || 'pas de numéro'}</span>
+            <select aria-label={`Canal de ${p.firstName}`} className={cx(inputCls, 'h-8 py-0 text-xs')} value={prefs[p.id]?.channel} onChange={(e) => void save(p.id, { channel: e.target.value as ReminderChannel })}>
+              {(['SMS', 'WHATSAPP', 'AUCUN'] as ReminderChannel[]).map((c) => <option key={c} value={c}>{channelLabel[c]}</option>)}
+            </select>
+            <select aria-label={`Langue de ${p.firstName}`} className={cx(inputCls, 'h-8 py-0 text-xs')} value={prefs[p.id]?.lang} onChange={(e) => void save(p.id, { lang: e.target.value as 'fr' | 'ht' })}>
+              <option value="ht">Kreyòl</option><option value="fr">Français</option>
+            </select>
+          </div>
+        ))}
+      </div>
+      {upcoming.length > 0 && <div className="border-t border-line"><ReminderTable rows={upcoming} tz={tz} canAct onChanged={() => void rows.reload()} showPatient={false} /></div>}
+    </Card>
+  );
+}
+
 function PortalAccess({ d }: { d: ApiDossier }) {
   const people = [d.woman, d.partner].filter((p): p is NonNullable<typeof p> => !!p);
   return (

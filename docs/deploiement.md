@@ -93,7 +93,25 @@ Les patientes se connectent depuis leur téléphone à l'adresse `https://<serve
 - **Protections** : code valable 10 minutes, 5 essais, 3 codes par quart d'heure et par numéro, limites par adresse IP. La réponse à une demande de code ne révèle pas si le numéro est connu. Fermer un accès depuis le dossier coupe la session en cours. Connexions et consultations sont tracées dans le journal d'audit.
 - **Contenu** : rendez-vous, étape du parcours et consignes, documents à signer à la clinique, factures. Aucun résultat d'examen ni information de laboratoire.
 
-## 7. Mises à jour
+## 7. Rappels SMS et WhatsApp
+
+Le serveur envoie seul, chaque minute, les rappels arrivés à échéance (écran **Rappels SMS & WhatsApp**, menu « Réglementaire & gestion ») :
+
+| Rappel | Moment de l'envoi |
+|---|---|
+| Rendez-vous (consultation, écho, ponction, transfert, insémination) | La veille à 18 h (réglable). Pour un rendez-vous pris plus tard, dès que possible. |
+| Injection de stimulation, avec la dose du dernier monitoring | 1 h avant l'heure de l'injection du soir (20 h par défaut) |
+| Déclenchement | 1 h avant l'heure de l'injection, **même la nuit** |
+| Prise de sang β-hCG | Le matin du jour prévu, à 7 h |
+
+- **Configuration** : la même passerelle Twilio que le portail (`TWILIO_*`). Pour WhatsApp, renseigner `TWILIO_WHATSAPP_FROM` avec un numéro WhatsApp Business validé ; sans lui, les rappels WhatsApp partent par SMS (c'est indiqué sur chaque envoi).
+- **WhatsApp et modèles de messages** : WhatsApp n'autorise un message à l'initiative de la clinique que dans les 24 h qui suivent un message de la patiente, sauf s'il utilise un **modèle approuvé par Meta**. Avant la mise en service, faire approuver chez Twilio les quatre textes de rappel (voir `docs/rappels.md`). Cette version envoie le texte tel quel : elle fonctionne avec le bac à sable Twilio et dans la fenêtre de 24 h.
+- **Règles** : aucun envoi entre 21 h et 7 h (sauf déclenchement) ; un rendez-vous déplacé ou annulé annule le rappel prévu ; 3 tentatives espacées de 10 minutes en cas d'erreur de la passerelle, puis « échec » visible à l'accueil, avec un bouton « Renvoyer ».
+- **Préférences** : chaque personne choisit SMS, WhatsApp ou aucun rappel, en kreyòl (par défaut) ou en français : dans le dossier (accueil) ou sur le portail patient.
+- **Mode discret** (réglage de la direction) : ni nom de clinique ni détail médical dans le message, pour un téléphone partagé.
+- **Coût** : chaque SMS est facturé par Twilio (tarif vers Haïti à vérifier sur le compte) ; prévoir environ 15 à 20 messages par cycle de FIV, dont une dizaine pour les injections de stimulation.
+
+## 8. Mises à jour
 
 ```bash
 git pull && docker compose up -d --build

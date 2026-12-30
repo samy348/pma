@@ -38,7 +38,7 @@ async function main() {
   };
 
   // 1. Couple en stimulation (ICSI)
-  const w1 = await p('Fabienne', 'Charles', '1991-03-12', 'F', { bloodGroup: 'O+', idDocType: 'CIN', idDocNo: '00-00-00-0000-00-00001', phone: '+509 3700 0001' });
+  const w1 = await p('Fabienne', 'Charles', '1991-03-12', 'F', { bloodGroup: 'O+', idDocType: 'CIN', idDocNo: '00-00-00-0000-00-00001', phone: '+509 3700 0001', reminderChannel: 'WHATSAPP' });
   // Accès au portail patient (connexion par code SMS ; en mode console, le code apparaît dans les journaux de l'API)
   await prisma.patientAccount.create({ data: { clinicId: clinic.id, patientId: w1.id, phone: '+50937000001', locale: 'ht', createdBy: 'seed' } });
   const m1 = await p('Wilson', 'Charles', '1988-07-02', 'M', { bloodGroup: 'A+' });
@@ -57,7 +57,7 @@ async function main() {
   await prisma.consent.create({ data: { clinicId: clinic.id, dossierId: d1.id, type: 'ICSI', status: 'SIGNE', signers: ['Fabienne Charles', 'Wilson Charles'], signedAt: d(-30) } });
 
   // 2. Femme seule (don de sperme), culture J5
-  const w2 = await p('Rose-Marie', 'Dorval', '1987-04-11', 'F', { bloodGroup: 'B+' });
+  const w2 = await p('Rose-Marie', 'Dorval', '1987-04-11', 'F', { bloodGroup: 'B+', reminderChannel: 'AUCUN' });
   const d2 = await dossier({ projectType: 'FEMME_SEULE', womanId: w2.id, indication: 'Projet parental femme seule · don de sperme', amh: 0.9, cfa: 6, bmi: 21 });
   const c2 = await prisma.cycle.create({ data: { clinicId: clinic.id, dossierId: d2.id, attempt: 1, technique: 'FIV', protocol: 'Agoniste long', stage: 'CULTURE', oocytes: 9, opuAt: d(-5, 9) } });
   for (const [label, grade, score, fate] of [['E1', '4AA', 9.1, 'TRANSFERT'], ['E2', '4AB', 8.4, 'VITRIFIER'], ['E3', '3BB', 7.2, 'VITRIFIER'], ['E4', 'Morula', 3.6, 'CULTURE'], ['E5', 'Arrêt', 0.6, 'ARRET']] as const) {
@@ -79,7 +79,7 @@ async function main() {
   await prisma.consultation.create({ data: { clinicId: clinic.id, dossierId: d4.id, patientId: w4.id, authorId: nurse.id, type: 'SUIVI', motif: 'Entretien de coordination', conclusion: '', status: 'BROUILLON' } });
 
   // 5. Couple déclenché hier soir : ponction ce matin
-  const w5 = await p('Nathalie', 'Désir', '1989-12-03', 'F', { bloodGroup: 'A+' });
+  const w5 = await p('Nathalie', 'Désir', '1989-12-03', 'F', { bloodGroup: 'A+', lang: 'fr' });
   const m5 = await p('Pierre', 'Désir', '1987-05-21', 'M', { bloodGroup: 'O+' });
   const d5 = await dossier({ projectType: 'COUPLE', womanId: w5.id, partnerId: m5.id, indication: 'Infertilité inexpliquée', amh: 2.8, cfa: 15, bmi: 22.4 });
   await prisma.cycle.create({ data: { clinicId: clinic.id, dossierId: d5.id, attempt: 1, technique: 'ICSI', protocol: 'Antagoniste', stage: 'DECLENCHEMENT', startedAt: d(-11), triggerAt: at(-1, 21, 30), triggerDrug: 'hCG-r 250 µg', opuAt: at(0, 9, 30) } });
@@ -144,6 +144,9 @@ async function main() {
     { clinicId: clinic.id, dossierId: d4.id, type: 'CONSULTATION', startsAt: at(0, 14), endsAt: at(0, 14, 45), room: 'Cabinet 1', staffId: nurse.id },
     { clinicId: clinic.id, type: 'STAFF', startsAt: at(0, 16), endsAt: at(0, 17), room: 'Salle de réunion', note: 'Staff pluridisciplinaire' },
     { clinicId: clinic.id, dossierId: d1.id, type: 'PONCTION', startsAt: at(2, 9), endsAt: at(2, 9, 45), room: 'Bloc 1', staffId: md.id },
+    // Demain : rappels SMS / WhatsApp envoyés ce soir
+    { clinicId: clinic.id, dossierId: d5.id, type: 'ECHO', startsAt: at(1, 8, 30), endsAt: at(1, 8, 50), room: 'Box écho 1', staffId: md.id },
+    { clinicId: clinic.id, dossierId: d6.id, type: 'CONSULTATION', startsAt: at(1, 11), endsAt: at(1, 11, 30), room: 'Cabinet 1', staffId: md.id },
   ] });
 
   // Grille tarifaire — montants d'EXEMPLE, à remplacer par les tarifs réels de la clinique

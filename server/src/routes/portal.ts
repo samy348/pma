@@ -128,15 +128,18 @@ export async function portalRoutes(app: FastifyInstance) {
 
   app.patch('/portal/me', { preHandler: [app.authenticatePatient] }, async (req) => {
     const a = await account(req);
-    const b = parse(z.object({ locale: z.enum(['fr', 'ht']) }), req.body);
-    await prisma.patientAccount.update({ where: { id: a.id }, data: { locale: b.locale } });
-    return { locale: b.locale };
+    const b = parse(z.object({ locale: z.enum(['fr', 'ht']).optional(), reminderChannel: z.enum(['SMS', 'WHATSAPP', 'AUCUN']).optional() }), req.body);
+    if (b.locale) await prisma.patientAccount.update({ where: { id: a.id }, data: { locale: b.locale } });
+    // La langue choisie sur le portail est aussi celle des rappels
+    const p = await prisma.patient.update({ where: { id: a.patientId }, data: { lang: b.locale, reminderChannel: b.reminderChannel }, select: { lang: true, reminderChannel: true } });
+    if (b.reminderChannel) await portalAudit(req, a.clinicId, a.id, 'PORTAL_REMINDERS', { channel: b.reminderChannel });
+    return { locale: b.locale ?? a.locale, reminderChannel: p.reminderChannel };
   });
 
   app.get('/portal/overview', { preHandler: [app.authenticatePatient] }, async (req) => {
     const a = await account(req);
     const [patient, clinic] = await Promise.all([
-      prisma.patient.findUniqueOrThrow({ where: { id: a.patientId }, select: { firstName: true, lastName: true } }),
+      prisma.patient.findUniqueOrThrow({ where: { id: a.patientId }, select: { firstName: true, lastName: true, reminderChannel: true } }),
       prisma.clinic.findUniqueOrThrow({ where: { id: a.clinicId }, select: { name: true, phone: true, address: true, timezone: true, currency: true } }),
     ]);
     const dossiers = await prisma.dossier.findMany({ where: { clinicId: a.clinicId, status: 'ACTIF', OR: [{ womanId: a.patientId }, { partnerId: a.patientId }] }, select: { id: true } });

@@ -11,7 +11,7 @@ const steps = async (thawId: string) => { for (const key of ['TS', 'DS', 'WS1', 
 
 beforeAll(async () => {
   [emb, md, coord] = await Promise.all(['embryo', 'medecin', 'coord'].map(async (u) => api(await login(`${u}@demo.ht`))));
-  const clinic = await prisma.clinic.findFirstOrThrow();
+  const clinic = await prisma.clinic.findFirstOrThrow({ where: { users: { some: { email: 'medecin@demo.ht' } } } });
   const referent = await prisma.user.findFirstOrThrow({ where: { email: 'medecin@demo.ht' } });
   const woman = await prisma.patient.create({ data: { clinicId: clinic.id, firstName: 'Ketsia', lastName: 'Réchauffée', birthDate: new Date('1991-02-03'), sex: 'F', phone: '+509 3999 0001' } });
   number = `AMP-T-${Date.now() % 100000}`;
@@ -39,7 +39,7 @@ describe('Décongélation TEC', () => {
     expect((await emb.post(`/cycles/${cycleId}/thaws`, { strawId: straws['TST-TH-01'] })).body.error).toMatch(/témoin/i);
     const other = await prisma.straw.findFirstOrThrow({ where: { type: 'EMBRYON', status: 'STOCKEE', dossierId: { not: dossierId } } });
     expect((await emb.post(`/cycles/${cycleId}/thaws`, { strawId: other.id, witnessEventId: await witness([other.code]) })).body.error).toMatch(/étrangère/);
-    const consent = await prisma.consent.create({ data: { clinicId: (await prisma.clinic.findFirstOrThrow()).id, dossierId, type: 'DEVENIR_EMBRYONS', status: 'SIGNE', decision: 'DON_RECHERCHE', signedAt: new Date() } });
+    const consent = await prisma.consent.create({ data: { clinicId: (await prisma.clinic.findFirstOrThrow({ where: { users: { some: { email: 'medecin@demo.ht' } } } })).id, dossierId, type: 'DEVENIR_EMBRYONS', status: 'SIGNE', decision: 'DON_RECHERCHE', signedAt: new Date() } });
     expect((await emb.post(`/cycles/${cycleId}/thaws`, { strawId: straws['TST-TH-01'], witnessEventId: await witness(['TST-TH-01']) })).body.error).toMatch(/Don à la recherche/);
     await prisma.consent.delete({ where: { id: consent.id } });
     expect((await coord.post(`/cycles/${cycleId}/thaws`, { strawId: straws['TST-TH-01'] })).status).toBe(403);

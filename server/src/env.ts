@@ -16,6 +16,10 @@ const schema = z.object({
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
   TWILIO_FROM: z.string().optional(),
+  /** Numéro WhatsApp Business enregistré chez Twilio (ex. +50937000000) ; sans lui, les rappels WhatsApp partent par SMS */
+  TWILIO_WHATSAPP_FROM: z.string().optional(),
+  /** Rappels automatiques : période de la boucle d'envoi (secondes) ; 0 désactive la boucle */
+  REMINDER_INTERVAL_SEC: z.coerce.number().int().min(0).default(60),
   /** Adresse du portail communiquée aux patientes par SMS (ex. https://clinique.example.ht/#/p) */
   PORTAL_URL: z.string().optional(),
   PATIENT_TOKEN_TTL: z.string().default('12h'),

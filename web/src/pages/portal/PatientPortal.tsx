@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, FileSignature, LogOut, Phone, Receipt, ShieldCheck } from 'lucide-react';
+import { Bell, CalendarDays, FileSignature, LogOut, Phone, Receipt, ShieldCheck } from 'lucide-react';
 import { translate, formatLongDate, type Key, type Lang } from '../../i18n';
 import { hhmm, localYmd, money } from '../../lib/time';
 import { cx } from '../../components/ui';
@@ -25,7 +25,7 @@ async function call<T>(method: string, path: string, body?: unknown, token?: str
 
 type Stage = 'BILAN' | 'STIMULATION' | 'DECLENCHEMENT' | 'PONCTION' | 'CULTURE' | 'TRANSFERT' | 'ATTENTE_HCG' | 'GROSSESSE';
 interface Overview {
-  patient: { firstName: string; lastName: string };
+  patient: { firstName: string; lastName: string; reminderChannel?: 'SMS' | 'WHATSAPP' | 'AUCUN' };
   clinic: { name: string; phone: string | null; address: string | null; timezone: string; currency: string };
   locale: Lang;
   appointments: { id: string; type: string; startsAt: string; endsAt: string; room: string }[];
@@ -121,6 +121,7 @@ function Login({ t, onLogged }: { t: T; onLogged: (token: string, locale: Lang) 
 function Home({ token, t, lang, onExpired, onLocale }: { token: string; t: T; lang: Lang; onExpired: () => void; onLocale: (l: Lang) => void }) {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   useEffect(() => {
     call<Overview>('GET', '/portal/overview', undefined, token).then((d) => { setData(d); onLocale(d.locale); }).catch((e: PortalError) => { if (e.status === 401) onExpired(); else setError(e.message); });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -197,6 +198,20 @@ function Home({ token, t, lang, onExpired, onLocale }: { token: string; t: T; la
           <p className="mt-2 text-xs text-muted">{t('portal.payHelp')}</p>
         </Section>
       )}
+
+      <Section title={t('portal.reminders')} icon={<Bell size={16} />}>
+        <p className="mb-2 text-[13px] text-muted">{t('portal.remindersHelp')}</p>
+        <div role="radiogroup" aria-label={t('portal.reminders')} className="grid grid-cols-3 gap-1.5" data-portal-reminders>
+          {(['WHATSAPP', 'SMS', 'AUCUN'] as const).map((c) => (
+            <button key={c} role="radio" aria-checked={data.patient.reminderChannel === c} onClick={() => {
+              call<{ reminderChannel: typeof c }>('PATCH', '/portal/me', { reminderChannel: c }, token)
+                .then((r) => { setData({ ...data, patient: { ...data.patient, reminderChannel: r.reminderChannel } }); setNotice(t('portal.remSaved')); })
+                .catch((e: PortalError) => { if (e.status === 401) onExpired(); else setError(e.message); });
+            }} className={cx('rounded-lg border px-2 py-2 text-[13px] font-semibold', data.patient.reminderChannel === c ? 'border-brand-600 bg-brand-600 text-white' : 'border-line')}>{t(`portal.rem.${c}` as Key)}</button>
+          ))}
+        </div>
+        {notice && <p role="status" className="mt-2 text-xs text-emerald-700 dark:text-emerald-300">{notice}</p>}
+      </Section>
 
       {data.clinic.phone && (
         <a href={`tel:${data.clinic.phone.replace(/\s/g, '')}`} className="flex items-center gap-3 rounded-xl border border-line bg-panel p-4 shadow-card">

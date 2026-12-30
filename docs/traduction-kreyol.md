@@ -1,6 +1,6 @@
 # Relecture de la traduction en kreyòl ayisyen
 
-371 phrases. Pour chaque ligne, vérifier que le kreyòl est juste, naturel et compréhensible par les patientes et le personnel.
+445 phrases. Pour chaque ligne, vérifier que le kreyòl est juste, naturel et compréhensible par les patientes et le personnel.
 Noter les corrections dans la colonne de droite, puis les reporter dans `web/src/i18n/ht.ts`.
 
 Les mots entre accolades (`{n}`, `{name}`…) sont remplacés automatiquement : les garder tels quels.
@@ -63,8 +63,9 @@ Les mots entre accolades (`{n}`, `{name}`…) sont remplacés automatiquement : 
 | Consentements & devenir | Konsantman ak desten anbriyon | |
 | AMP-vigilance | Vijilans AMP | |
 | Registre & qualité | Rejis ak kalite | |
+| Rappels SMS & WhatsApp | Rapèl SMS & WhatsApp | |
 | Facturation | Faktirasyon | |
-| Aperçu portail patient | Apèsi pòtay pasyan | |
+| Portail patient | Pòtay pasyan | |
 
 ## Cadre de l’application
 
@@ -168,6 +169,7 @@ Les mots entre accolades (`{n}`, `{name}`…) sont remplacés automatiquement : 
 | aujourd’hui | jodi a | |
 | Impossible de charger le tableau de bord | Nou pa ka chaje tablo bò a | |
 | {n} discordance(s) au témoin électronique aujourd’hui | {n} diferans nan temwen elektwonik la jodi a | |
+| {n} événement(s) indésirable(s) grave(s) non déclaré(s) à l’autorité sanitaire dans les 48 h | {n} gwo ensidan ki poko deklare bay otorite sante a nan 48 è | |
 | Voir | Gade | |
 | {name} ({code}) : {state} | {name} ({code}) : {state} | |
 | aucun relevé | pa gen mezi | |
@@ -415,6 +417,7 @@ Les mots entre accolades (`{n}`, `{name}`…) sont remplacés automatiquement : 
 | ICSI | ICSI | |
 | Conservation annuelle | Konsèvasyon chak ane | |
 | Devenir des embryons | Desten anbriyon yo | |
+| Diagnostic préimplantatoire (PGT) | Dyagnostik anvan implantasyon (PGT) | |
 | Don de gamètes | Don gamèt | |
 | À recueillir | Pou ranmase | |
 | Relance envoyée | Rapèl voye | |

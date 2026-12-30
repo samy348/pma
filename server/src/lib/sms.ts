@@ -1,27 +1,39 @@
 import { env } from '../env.js';
 
-// Envoi de SMS (codes de connexion du portail patient).
+// Envoi de SMS et de messages WhatsApp (codes du portail patient, rappels).
 // · console : développement et tests ; le message est journalisé et conservé en mémoire ;
-// · twilio  : passerelle internationale, joint les numéros haïtiens (+509) et de la diaspora.
+// · twilio  : passerelle internationale, joint les numéros haïtiens (+509) et de la diaspora ;
+//   WhatsApp passe par le même compte (numéro WhatsApp Business : TWILIO_WHATSAPP_FROM).
 
-export const outbox: { to: string; text: string; at: Date }[] = [];
+export type Channel = 'SMS' | 'WHATSAPP';
+export const outbox: { to: string; text: string; at: Date; channel: Channel }[] = [];
+type Log = { info: (o: object, m: string) => void };
 
 export const smsConfigured = () => env.SMS_PROVIDER === 'console' ? env.NODE_ENV !== 'production' : !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM);
+export const whatsappConfigured = () => env.SMS_PROVIDER === 'console' ? env.NODE_ENV !== 'production' : !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_WHATSAPP_FROM);
 
-export async function sendSms(to: string, text: string, log?: { info: (o: object, m: string) => void }) {
+export async function sendSms(to: string, text: string, log?: Log) {
+  return sendMessage('SMS', to, text, log);
+}
+
+/** Envoie un message ; renvoie le canal réellement utilisé (WhatsApp non configuré → SMS). */
+export async function sendMessage(channel: Channel, to: string, text: string, log?: Log): Promise<Channel> {
+  const via: Channel = channel === 'WHATSAPP' && !whatsappConfigured() ? 'SMS' : channel;
   if (env.SMS_PROVIDER === 'console') {
-    outbox.push({ to, text, at: new Date() });
-    if (outbox.length > 50) outbox.shift();
-    log?.info({ to, text }, 'SMS (mode console, non envoyé)');
-    return;
+    outbox.push({ to, text, at: new Date(), channel: via });
+    if (outbox.length > 200) outbox.shift();
+    log?.info({ to, text, channel: via }, `${via} (mode console, non envoyé)`);
+    return via;
   }
   const sid = env.TWILIO_ACCOUNT_SID!;
+  const wa = via === 'WHATSAPP';
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
     method: 'POST',
     headers: { authorization: 'Basic ' + Buffer.from(`${sid}:${env.TWILIO_AUTH_TOKEN}`).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ To: to, From: env.TWILIO_FROM!, Body: text }),
+    body: new URLSearchParams({ To: wa ? `whatsapp:${to}` : to, From: wa ? `whatsapp:${env.TWILIO_WHATSAPP_FROM}` : env.TWILIO_FROM!, Body: text }),
   });
-  if (!r.ok) throw new Error(`Envoi SMS refusé par la passerelle (${r.status})`);
+  if (!r.ok) throw new Error(`Envoi ${wa ? 'WhatsApp' : 'SMS'} refusé par la passerelle (${r.status})`);
+  return via;
 }
 
 /** Numéro au format international : 8 chiffres → Haïti (+509), sinon indicatif requis. */
