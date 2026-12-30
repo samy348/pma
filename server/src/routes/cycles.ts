@@ -6,6 +6,7 @@ import { audit } from '../lib/audit.js';
 import { HttpError, badRequest, conflict, notFound, parse } from '../lib/errors.js';
 import { requireWitness } from './traceability.js';
 import { pgtGate } from './pgt.js';
+import { thawGate } from './thaw.js';
 import { canTransition, hcgVerdict, triggerAdvice, buckets, type StageName } from '../domain/clinical.js';
 
 const technique = z.enum(['FIV', 'ICSI', 'TEC', 'IIU', 'FIV_DO', 'PRESERVATION']);
@@ -164,6 +165,7 @@ export async function cycleRoutes(app: FastifyInstance) {
       if (straws.length !== b.strawIds.length || straws.some((s) => s.dossierId !== c.dossierId)) throw badRequest('Paillette étrangère à ce dossier');
       const notThawed = straws.filter((s) => s.status !== 'DECONGELEE');
       if (notThawed.length) throw badRequest(`Paillette non décongelée : ${notThawed.map((s) => s.code).join(', ')}`);
+      await thawGate(b.strawIds);
       await pgtGate(b.strawIds, { ack: b.pgtAck, justification: b.justification, transfer: true });
       items = straws.map((s) => s.code);
       embryoDay = straws.some((s) => /J3/i.test(s.detail ?? '')) ? 3 : 5;

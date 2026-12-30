@@ -9,6 +9,7 @@ import { useApp } from '../../lib/store';
 import { hhmm } from '../../lib/time';
 import { Alert, Badge, Button, Card, Field, PageHeader, Tabs, Toggle, inputCls, cx } from '../../components/ui';
 import { PatientBanner } from '../../components/patient';
+import { ThawBadge } from './DecongelationApi';
 import { PgtBadge, pgtNeedsAck } from '../../components/pgt';
 import { WitnessDialog } from '../../components/WitnessDialog';
 
@@ -111,7 +112,7 @@ function Transfert() {
   const c = list.data?.find((x) => x.id === selId) ?? list.data?.[0];
   const tec = c?.technique === 'TEC';
   const thawed = useAsync(() => (c && tec ? api.get<ApiStraw[]>(`/straws?dossierId=${c.dossier.id}&status=DECONGELEE`) : Promise.resolve([] as ApiStraw[])), [c?.id]);
-  const candidates = tec ? (thawed.data ?? []).map((s) => ({ id: s.id, label: `${s.code} · ${s.detail ?? ''}`, pgt: s.pgt })) : (c?.embryos ?? []).filter((e) => e.fate === 'TRANSFERT').map((e) => ({ id: e.label, label: `${e.label} · ${e.grade ?? ''} (J${e.day})`, pgt: null as ApiStraw['pgt'] }));
+  const candidates = tec ? (thawed.data ?? []).filter((s) => s.thaw?.status !== 'ECHEC').map((s) => ({ id: s.id, label: `${s.code} · ${s.detail ?? ''}`, pgt: s.pgt, thaw: s.thaw, pending: s.thaw?.status === 'EN_COURS' })) : (c?.embryos ?? []).filter((e) => e.fate === 'TRANSFERT').map((e) => ({ id: e.label, label: `${e.label} · ${e.grade ?? ''} (J${e.day})`, pgt: null as ApiStraw['pgt'], thaw: null as ApiStraw['thaw'], pending: false }));
   const [chosen, setChosen] = useState<string[]>([]);
   const [catheter, setCatheter] = useState('Wallace souple');
   const [difficulty, setDifficulty] = useState<'FACILE' | 'DIFFICILE' | 'TRES_DIFFICILE'>('FACILE');
@@ -144,14 +145,15 @@ function Transfert() {
           <>
             <PatientBanner c={toCouple({ ...c.dossier, currentCycle: c })} />
             <div className="grid gap-4 xl:grid-cols-2">
-              <Card title={tec ? 'Paillette décongelée' : 'Embryon(s) à transférer'} subtitle={tec ? 'Décongeler d’abord la paillette depuis la cryobanque (double contrôle)' : 'Embryons marqués « transfert » par le laboratoire'}>
+              <Card title={tec ? 'Paillette décongelée' : 'Embryon(s) à transférer'} subtitle={tec ? 'Embryon décongelé au poste de décongélation, survie évaluée' : 'Embryons marqués « transfert » par le laboratoire'}>
                 {candidates.length === 0 ? (
-                  <p className="text-sm text-muted">{tec ? <>Aucune paillette décongelée pour ce dossier. <Link to="/labo/cryobanque" className="text-brand-600 underline">Ouvrir la cryobanque</Link></> : <>Aucun embryon marqué pour le transfert. <Link to="/labo/embryologie" className="text-brand-600 underline">Ouvrir le laboratoire</Link></>}</p>
+                  <p className="text-sm text-muted">{tec ? <>Aucun embryon décongelé pour ce dossier. <Link to="/labo/decongelation" className="text-brand-600 underline">Ouvrir le poste de décongélation</Link></> : <>Aucun embryon marqué pour le transfert. <Link to="/labo/embryologie" className="text-brand-600 underline">Ouvrir le laboratoire</Link></>}</p>
                 ) : (
                   <div className="space-y-1.5">
                     {candidates.map((x) => (
-                      <label key={x.id} className={cx('flex cursor-pointer items-center gap-2 rounded border px-3 py-2 text-[13px]', chosen.includes(x.id) ? 'border-brand-600 bg-brand-50 dark:bg-brand-900/30' : 'border-line')}>
-                        <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={chosen.includes(x.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, x.id] : chosen.filter((y) => y !== x.id))} />{x.label}{x.pgt && <span className="ml-auto"><PgtBadge pgt={x.pgt} /></span>}
+                      <label key={x.id} className={cx('flex items-center gap-2 rounded border px-3 py-2 text-[13px]', x.pending ? 'cursor-not-allowed opacity-70' : 'cursor-pointer', chosen.includes(x.id) ? 'border-brand-600 bg-brand-50 dark:bg-brand-900/30' : 'border-line')}>
+                        <input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={x.pending} checked={chosen.includes(x.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, x.id] : chosen.filter((y) => y !== x.id))} />{x.label}
+                        <span className="ml-auto flex items-center gap-1">{x.thaw && <ThawBadge t={x.thaw} />}{x.pgt && <PgtBadge pgt={x.pgt} />}</span>
                       </label>
                     ))}
                   </div>
