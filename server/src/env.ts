@@ -11,6 +11,14 @@ const schema = z.object({
   /** Dossier où le service de sauvegarde écrit last-backup.json (lecture seule pour l'API) */
   BACKUP_DIR: z.string().optional(),
   APP_VERSION: z.string().default('0.5.0'),
+  /** Envoi des SMS du portail patient : console (développement : le code apparaît dans les journaux) ou twilio */
+  SMS_PROVIDER: z.enum(['console', 'twilio']).default('console'),
+  TWILIO_ACCOUNT_SID: z.string().optional(),
+  TWILIO_AUTH_TOKEN: z.string().optional(),
+  TWILIO_FROM: z.string().optional(),
+  /** Adresse du portail communiquée aux patientes par SMS (ex. https://clinique.example.ht/#/p) */
+  PORTAL_URL: z.string().optional(),
+  PATIENT_TOKEN_TTL: z.string().default('12h'),
 });
 
 export const env = schema.parse(process.env);

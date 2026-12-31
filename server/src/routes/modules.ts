@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { clinicTz } from '../lib/time.js';
 import { prisma } from '../db.js';
 import { guard, R } from '../lib/auth.js';
 import { audit } from '../lib/audit.js';
@@ -17,13 +18,14 @@ export async function pregnancyRoutes(app: FastifyInstance) {
     const c = await prisma.cycle.findFirst({ where: { id: cycleId, clinicId }, include: { pregnancyEchos: { orderBy: { performedAt: 'asc' } }, hcg: { orderBy: { takenAt: 'asc' } }, dossier: { include: { woman: true, partner: true, referent: { select: { name: true } } } } } });
     if (!c) throw notFound('Cycle');
     const embryoDay = embryoDayOf(c.transferDetails);
+    const tz = await clinicTz(clinicId);
     const echos = c.pregnancyEchos.map((e) => {
       const byCrl = e.crlMm != null ? gaDaysFromCrl(Number(e.crlMm)) : null;
-      const byTransfer = c.transferAt ? gaDaysFromTransfer(c.transferAt, embryoDay, e.performedAt) : null;
+      const byTransfer = c.transferAt ? gaDaysFromTransfer(c.transferAt, embryoDay, e.performedAt, tz) : null;
       return { ...e, gaDays: byCrl ?? byTransfer, gaLabel: (byCrl ?? byTransfer) != null ? saLabel((byCrl ?? byTransfer)!) : null, gaSource: byCrl != null ? 'LCC' : 'transfert', gapDays: byCrl != null && byTransfer != null ? byCrl - byTransfer : null };
     });
     const last = echos[echos.length - 1];
-    const gaToday = c.transferAt ? gaDaysFromTransfer(c.transferAt, embryoDay) : null;
+    const gaToday = c.transferAt ? gaDaysFromTransfer(c.transferAt, embryoDay, new Date(), tz) : null;
     return {
       cycle: { id: c.id, technique: c.technique, stage: c.stage, outcome: c.outcome, transferAt: c.transferAt, embryosTransferred: c.embryosTransferred, transferDetails: c.transferDetails, closedAt: c.closedAt },
       dossier: c.dossier, hcg: c.hcg, echos,

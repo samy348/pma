@@ -862,3 +862,34 @@ model PgtBiopsy {
   @@unique([clinicId, tubeCode])
   @@index([dossierId])
 }
+
+// ───────────────────────── Portail patient ─────────────────────────
+// Accès ouvert par l'accueil ; connexion par numéro de téléphone + code à usage unique envoyé par SMS.
+
+model PatientAccount {
+  id          String       @id @default(cuid())
+  clinicId    String
+  patientId   String       @unique
+  phone       String
+  active      Boolean      @default(true)
+  locale      String       @default("fr")
+  createdBy   String
+  createdAt   DateTime     @default(now())
+  lastLoginAt DateTime?
+  otps        PatientOtp[]
+
+  @@unique([clinicId, phone])
+}
+
+model PatientOtp {
+  id        String         @id @default(cuid())
+  accountId String
+  account   PatientAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int            @default(0)
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  @@index([accountId, createdAt])
+}

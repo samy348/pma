@@ -84,7 +84,16 @@ Le script vérifie l'empreinte SHA-256 et refuse un fichier altéré. Contrôler
 
 **Aucune donnée de santé n'est stockée sur les postes** : seuls les fichiers de l'application sont mis en cache.
 
-## 6. Mises à jour
+## 6. Portail patient
+
+Les patientes se connectent depuis leur téléphone à l'adresse `https://<serveur>/#/p`, avec un code à 6 chiffres reçu par SMS. Elles n'ont pas de mot de passe.
+
+- **Envoi des SMS** : renseigner `SMS_PROVIDER=twilio` et les trois valeurs `TWILIO_*` dans `.env` (compte Twilio avec un numéro ou un identifiant d'expéditeur autorisé vers Haïti). Sans cela, le portail reste fermé en production. En développement (`SMS_PROVIDER=console`), le code s'affiche dans les journaux de l'API.
+- **Accès depuis l'extérieur** : pour que les patientes s'y connectent depuis chez elles, le serveur doit être joignable depuis Internet (nom de domaine et certificat public). Sur le seul réseau local de la clinique, le portail ne fonctionne qu'au sein de la clinique.
+- **Protections** : code valable 10 minutes, 5 essais, 3 codes par quart d'heure et par numéro, limites par adresse IP. La réponse à une demande de code ne révèle pas si le numéro est connu. Fermer un accès depuis le dossier coupe la session en cours. Connexions et consultations sont tracées dans le journal d'audit.
+- **Contenu** : rendez-vous, étape du parcours et consignes, documents à signer à la clinique, factures. Aucun résultat d'examen ni information de laboratoire.
+
+## 7. Mises à jour
 
 ```bash
 git pull && docker compose up -d --build

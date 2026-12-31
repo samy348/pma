@@ -44,7 +44,7 @@ const nav: { section: string; items: NavItem[] }[] = [
     { to: '/admin/vigilance', label: 'AMP-vigilance', icon: <ShieldAlert size={16} />, roles: ['md', 'emb', 'dir'] },
     { to: '/admin/registre', label: 'Registre & qualité ABM', icon: <BarChart3 size={16} />, roles: ['md', 'emb', 'dir'] },
     { to: '/admin/facturation', label: 'Facturation', icon: <Receipt size={16} />, roles: ['desk', 'dir', 'md'] },
-    { to: '/portail', label: 'Aperçu portail patient', icon: <Smartphone size={16} /> },
+    { to: '/portail', label: 'Portail patient', icon: <Smartphone size={16} /> },
   ] },
 ];
 
@@ -207,7 +207,7 @@ function Toasts() {
 }
 
 /** Écrans déjà reliés à l'API. */
-const CONNECTED = ['/patients', '/stimulation', '/agenda', '/admin/facturation', '/admin/consentements', '/labo/cryobanque', '/bloc', '/hcg', '/labo/embryologie', '/labo/temoin', '/grossesse', '/labo/andrologie', '/admin/vigilance', '/admin/registre', '/staff', '/labo/pgt'];
+const CONNECTED = ['/patients', '/stimulation', '/agenda', '/admin/facturation', '/admin/consentements', '/labo/cryobanque', '/bloc', '/hcg', '/labo/embryologie', '/labo/temoin', '/grossesse', '/labo/andrologie', '/admin/vigilance', '/admin/registre', '/staff', '/labo/pgt', '/portail'];
 
 export default function Layout() {
   const { dark, setDark, requestWitness } = useApp();
