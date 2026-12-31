@@ -13,32 +13,32 @@ datasource db {
 // ───────────────────────── Établissements & utilisateurs ─────────────────────────
 
 model Clinic {
-  id        String   @id @default(cuid())
-  name      String
-  country   String   @default("HT")
-  currency  Currency @default(HTG)
-  timezone  String   @default("America/Port-au-Prince")
-  locale    String   @default("fr-HT")
+  id             String   @id @default(cuid())
+  name           String
+  country        String   @default("HT")
+  currency       Currency @default(HTG)
+  timezone       String   @default("America/Port-au-Prince")
+  locale         String   @default("fr-HT")
   /// Délai de réflexion (jours) avant confirmation d'un arrêt de conservation ou d'un don. À fixer selon le cadre légal applicable.
-  reflectionDays Int  @default(90)
-  address   String?
-  phone     String?
-  createdAt DateTime @default(now())
+  reflectionDays Int      @default(90)
+  address        String?
+  phone          String?
+  createdAt      DateTime @default(now())
 
-  users        User[]
-  patients     Patient[]
-  dossiers     Dossier[]
+  users         User[]
+  patients      Patient[]
+  dossiers      Dossier[]
   consultations Consultation[]
-  cycles       Cycle[]
-  tanks        Tank[]
-  straws       Straw[]
-  consents     Consent[]
-  appointments Appointment[]
-  witness      WitnessEvent[]
-  invoices     Invoice[]
-  audit        AuditLog[]
-  counters     Counter[]
-  tariffs      Tariff[]
+  cycles        Cycle[]
+  tanks         Tank[]
+  straws        Straw[]
+  consents      Consent[]
+  appointments  Appointment[]
+  witness       WitnessEvent[]
+  invoices      Invoice[]
+  audit         AuditLog[]
+  counters      Counter[]
+  tariffs       Tariff[]
 }
 
 enum Role {
@@ -64,12 +64,12 @@ model User {
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
 
-  dossiers     Dossier[]      @relation("referent")
+  dossiers      Dossier[]      @relation("referent")
   consultations Consultation[]
-  scans        Scan[]
-  appointments Appointment[]
-  witnessOps   WitnessEvent[] @relation("operator")
-  witnessSigs  WitnessEvent[] @relation("witness")
+  scans         Scan[]
+  appointments  Appointment[]
+  witnessOps    WitnessEvent[] @relation("operator")
+  witnessSigs   WitnessEvent[] @relation("witness")
 
   @@index([clinicId])
 }
@@ -92,12 +92,12 @@ enum Sex {
 }
 
 model Patient {
-  id         String    @id @default(cuid())
+  id         String   @id @default(cuid())
   clinicId   String
-  clinic     Clinic    @relation(fields: [clinicId], references: [id])
+  clinic     Clinic   @relation(fields: [clinicId], references: [id])
   firstName  String
   lastName   String
-  birthDate  DateTime  @db.Date
+  birthDate  DateTime @db.Date
   sex        Sex
   bloodGroup String?
   phone      String?
@@ -106,11 +106,11 @@ model Patient {
   idDocType  String?
   idDocNo    String?
   address    String?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  asWoman   Dossier[] @relation("woman")
-  asPartner Dossier[] @relation("partner")
+  asWoman       Dossier[]      @relation("woman")
+  asPartner     Dossier[]      @relation("partner")
   consultations Consultation[]
 
   @@index([clinicId, lastName])
@@ -179,17 +179,17 @@ enum ConsultStatus {
 /// Consultation d'une personne dans le cadre d'un dossier.
 /// Une consultation signée est figée : toute correction passe par un avenant (amendsId).
 model Consultation {
-  id          String        @id @default(cuid())
+  id          String         @id @default(cuid())
   clinicId    String
-  clinic      Clinic        @relation(fields: [clinicId], references: [id])
+  clinic      Clinic         @relation(fields: [clinicId], references: [id])
   dossierId   String
-  dossier     Dossier       @relation(fields: [dossierId], references: [id])
+  dossier     Dossier        @relation(fields: [dossierId], references: [id])
   patientId   String
-  patient     Patient       @relation(fields: [patientId], references: [id])
+  patient     Patient        @relation(fields: [patientId], references: [id])
   authorId    String
-  author      User          @relation(fields: [authorId], references: [id])
+  author      User           @relation(fields: [authorId], references: [id])
   type        ConsultType
-  at          DateTime      @default(now())
+  at          DateTime       @default(now())
   motif       String
   /// Anamnèse, antécédents, traitements en cours
   history     String?
@@ -199,13 +199,13 @@ model Consultation {
   conclusion  String?
   plan        String?
   nextVisitAt DateTime?
-  status      ConsultStatus @default(BROUILLON)
+  status      ConsultStatus  @default(BROUILLON)
   signedAt    DateTime?
   amendsId    String?
-  amends      Consultation? @relation("amendment", fields: [amendsId], references: [id])
+  amends      Consultation?  @relation("amendment", fields: [amendsId], references: [id])
   amendments  Consultation[] @relation("amendment")
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
 
   @@index([clinicId, dossierId, at])
   @@index([patientId, at])
@@ -245,37 +245,37 @@ enum Outcome {
 }
 
 model Cycle {
-  id          String     @id @default(cuid())
-  clinicId    String
-  clinic      Clinic     @relation(fields: [clinicId], references: [id])
-  dossierId   String
-  dossier     Dossier    @relation(fields: [dossierId], references: [id])
-  attempt     Int
-  technique   Technique
-  protocol    String
-  stage       Stage      @default(BILAN)
-  startedAt   DateTime   @default(now())
-  triggerAt   DateTime?
-  triggerDrug String?
-  opuAt       DateTime?
-  oocytes     Int?
+  id                 String    @id @default(cuid())
+  clinicId           String
+  clinic             Clinic    @relation(fields: [clinicId], references: [id])
+  dossierId          String
+  dossier            Dossier   @relation(fields: [dossierId], references: [id])
+  attempt            Int
+  technique          Technique
+  protocol           String
+  stage              Stage     @default(BILAN)
+  startedAt          DateTime  @default(now())
+  triggerAt          DateTime?
+  triggerDrug        String?
+  opuAt              DateTime?
+  oocytes            Int?
   /// Check-list de sécurité du bloc validée à la ponction
-  opuChecklist Json?
+  opuChecklist       Json?
   /// Ovocytes matures (MII) et fécondés (2PN)
-  mii         Int?
-  fertilized  Int?
-  transferAt  DateTime?
+  mii                Int?
+  fertilized         Int?
+  transferAt         DateTime?
   embryosTransferred Int?
   /// Détails du transfert : embryons ou paillettes, cathéter, difficulté, justification
-  transferDetails Json?
-  outcome     Outcome?
-  closedAt    DateTime?
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  transferDetails    Json?
+  outcome            Outcome?
+  closedAt           DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  scans   Scan[]
-  hcg     HcgResult[]
-  embryos Embryo[]
+  scans          Scan[]
+  hcg            HcgResult[]
+  embryos        Embryo[]
   pregnancyEchos PregnancyEcho[]
 
   @@unique([dossierId, attempt])
@@ -435,31 +435,31 @@ enum ConsentStatus {
 }
 
 model Consent {
-  id        String        @id @default(cuid())
-  clinicId  String
-  clinic    Clinic        @relation(fields: [clinicId], references: [id])
-  dossierId String
-  dossier   Dossier       @relation(fields: [dossierId], references: [id])
-  type      ConsentType
-  status    ConsentStatus @default(A_RECUEILLIR)
+  id            String           @id @default(cuid())
+  clinicId      String
+  clinic        Clinic           @relation(fields: [clinicId], references: [id])
+  dossierId     String
+  dossier       Dossier          @relation(fields: [dossierId], references: [id])
+  type          ConsentType
+  status        ConsentStatus    @default(A_RECUEILLIR)
   /// Décision sur le devenir des gamètes / embryons (consentements CONSERVATION et DEVENIR_EMBRYONS)
-  decision  ConsentDecision?
+  decision      ConsentDecision?
   /// Commentaire libre
-  choice    String?
-  dueAt     DateTime?
+  choice        String?
+  dueAt         DateTime?
   /// Signature impossible avant cette date (délai de réflexion)
-  notBefore DateTime?
-  sentAt    DateTime?
-  channel   String?
-  signedAt  DateTime?
-  signers   String[]
-  signerIds String[]
+  notBefore     DateTime?
+  sentAt        DateTime?
+  channel       String?
+  signedAt      DateTime?
+  signers       String[]
+  signerIds     String[]
   refusedReason String?
   /// Confirmation d'une décision antérieure (après délai de réflexion)
-  confirmsId String?
-  confirms   Consent?  @relation("confirmation", fields: [confirmsId], references: [id])
-  confirmations Consent[] @relation("confirmation")
-  createdAt DateTime      @default(now())
+  confirmsId    String?
+  confirms      Consent?         @relation("confirmation", fields: [confirmsId], references: [id])
+  confirmations Consent[]        @relation("confirmation")
+  createdAt     DateTime         @default(now())
 
   @@index([clinicId, status, dueAt])
 }
@@ -485,18 +485,18 @@ enum ApptStatus {
 }
 
 model Appointment {
-  id        String      @id @default(cuid())
+  id        String     @id @default(cuid())
   clinicId  String
-  clinic    Clinic      @relation(fields: [clinicId], references: [id])
+  clinic    Clinic     @relation(fields: [clinicId], references: [id])
   dossierId String?
-  dossier   Dossier?    @relation(fields: [dossierId], references: [id])
+  dossier   Dossier?   @relation(fields: [dossierId], references: [id])
   type      ActType
   startsAt  DateTime
   endsAt    DateTime
   room      String
   staffId   String?
-  staff     User?       @relation(fields: [staffId], references: [id])
-  status    ApptStatus  @default(PREVU)
+  staff     User?      @relation(fields: [staffId], references: [id])
+  status    ApptStatus @default(PREVU)
   note      String?
 
   @@index([clinicId, startsAt])
@@ -506,21 +506,21 @@ model Appointment {
 
 /// Double contrôle (témoin) : identifiants attendus vs scannés, opérateur + témoin.
 model WitnessEvent {
-  id         String   @id @default(cuid())
-  clinicId   String
-  clinic     Clinic   @relation(fields: [clinicId], references: [id])
-  step       String
-  detail     String?
-  expected   String[]
-  scanned    String[]
-  ok         Boolean
-  operatorId String
-  operator   User     @relation("operator", fields: [operatorId], references: [id])
-  witnessId  String?
-  witness    User?    @relation("witness", fields: [witnessId], references: [id])
+  id              String   @id @default(cuid())
+  clinicId        String
+  clinic          Clinic   @relation(fields: [clinicId], references: [id])
+  step            String
+  detail          String?
+  expected        String[]
+  scanned         String[]
+  ok              Boolean
+  operatorId      String
+  operator        User     @relation("operator", fields: [operatorId], references: [id])
+  witnessId       String?
+  witness         User?    @relation("witness", fields: [witnessId], references: [id])
   /// Vrai si le témoin s'est authentifié (mot de passe) au moment du contrôle
-  witnessVerified Boolean @default(false)
-  at         DateTime @default(now())
+  witnessVerified Boolean  @default(false)
+  at              DateTime @default(now())
 
   @@index([clinicId, at])
 }
@@ -584,20 +584,20 @@ model Tariff {
 }
 
 model Invoice {
-  id        String        @id @default(cuid())
-  clinicId  String
-  clinic    Clinic        @relation(fields: [clinicId], references: [id])
-  dossierId String
-  dossier   Dossier       @relation(fields: [dossierId], references: [id])
-  number    String?
-  currency  Currency
-  status    InvoiceStatus @default(BROUILLON)
-  issuedAt  DateTime?
+  id           String        @id @default(cuid())
+  clinicId     String
+  clinic       Clinic        @relation(fields: [clinicId], references: [id])
+  dossierId    String
+  dossier      Dossier       @relation(fields: [dossierId], references: [id])
+  number       String?
+  currency     Currency
+  status       InvoiceStatus @default(BROUILLON)
+  issuedAt     DateTime?
   cancelledAt  DateTime?
   cancelReason String?
-  createdAt DateTime      @default(now())
-  lines     InvoiceLine[]
-  payments  Payment[]
+  createdAt    DateTime      @default(now())
+  lines        InvoiceLine[]
+  payments     Payment[]
 
   @@unique([clinicId, number])
   @@index([clinicId, status])
@@ -675,7 +675,7 @@ model SpermAnalysis {
   collectedAt      DateTime
   abstinenceDays   Int?
   volumeMl         Decimal  @db.Decimal(4, 1)
-  concentration    Decimal  @db.Decimal(6, 2)   // millions / mL
+  concentration    Decimal  @db.Decimal(6, 2) // millions / mL
   progressivePct   Int
   totalMotilityPct Int?
   normalFormsPct   Int?
@@ -782,20 +782,20 @@ enum StaffCaseStatus {
 }
 
 model StaffCase {
-  id           String             @id @default(cuid())
-  meetingId    String
-  meeting      StaffMeeting       @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-  dossierId    String
-  reason       String
-  status       StaffCaseStatus    @default(A_DISCUTER)
-  decisionType StaffDecisionType?
-  decision     String?
-  decidedById  String?
-  decidedAt    DateTime?
+  id            String             @id @default(cuid())
+  meetingId     String
+  meeting       StaffMeeting       @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  dossierId     String
+  reason        String
+  status        StaffCaseStatus    @default(A_DISCUTER)
+  decisionType  StaffDecisionType?
+  decision      String?
+  decidedById   String?
+  decidedAt     DateTime?
   /// Cas reporté depuis une réunion précédente
   carriedFromId String?
-  createdBy    String
-  createdAt    DateTime           @default(now())
+  createdBy     String
+  createdAt     DateTime           @default(now())
 
   @@unique([meetingId, dossierId])
   @@index([dossierId])
@@ -804,8 +804,8 @@ model StaffCase {
 // ───────────────────────── Diagnostic préimplantatoire (PGT) ─────────────────────────
 
 enum PgtIndication {
-  PGT_A  // aneuploïdies
-  PGT_M  // maladie monogénique
+  PGT_A // aneuploïdies
+  PGT_M // maladie monogénique
   PGT_SR // remaniement chromosomique
 }
 
@@ -825,13 +825,13 @@ enum PgtResult {
 }
 
 model PgtShipment {
-  id        String       @id @default(cuid())
+  id        String      @id @default(cuid())
   clinicId  String
   number    String
   lab       String
   carrier   String?
   tracking  String?
-  sentAt    DateTime     @default(now())
+  sentAt    DateTime    @default(now())
   createdBy String
   biopsies  PgtBiopsy[]
 
@@ -892,4 +892,51 @@ model PatientOtp {
   createdAt DateTime       @default(now())
 
   @@index([accountId, createdAt])
+}
+
+// ───────────────────────── Décongélation (TEC) ─────────────────────────
+// Réchauffement d'un embryon vitrifié pour un cycle TEC : sortie de cuve sous double contrôle,
+// étapes horodatées du protocole, évaluation de survie (double contrôle à la mise en culture).
+
+enum ThawStatus {
+  EN_COURS
+  SURVIE
+  ECHEC
+}
+
+enum ThawSurvival {
+  INTACT
+  PARTIEL
+  DEGENERE
+}
+
+enum Reexpansion {
+  COMPLETE
+  PARTIELLE
+  ABSENTE
+}
+
+model Thaw {
+  id              String        @id @default(cuid())
+  clinicId        String
+  cycleId         String
+  dossierId       String
+  strawId         String        @unique
+  operatorId      String
+  /// Étapes horodatées : [{ key, at, by }]
+  steps           Json          @default("[]")
+  status          ThawStatus    @default(EN_COURS)
+  survival        ThawSurvival?
+  /// Cellules lysées (estimation, embryon J2–J3) ou pourcentage pour un blastocyste
+  damage          Int?
+  reexpansion     Reexpansion?
+  note            String?
+  startedAt       DateTime      @default(now())
+  assessedAt      DateTime?
+  assessedById    String?
+  exitWitnessId   String
+  assessWitnessId String?
+
+  @@index([clinicId, startedAt])
+  @@index([cycleId])
 }

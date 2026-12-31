@@ -168,6 +168,28 @@ export interface ApiStraw {
   dossier: { id: string; number: string; woman: { firstName: string; lastName: string }; partner?: { firstName: string } | null };
   conservation: string | null;
   pgt?: { tubeCode: string; indication: PgtIndication; status: PgtStatus; result: PgtResult | null; detail: string | null } | null;
+  thaw?: { status: ThawStatus; survival: ThawSurvival | null; reexpansion: Reexpansion | null; assessedAt: string | null } | null;
+}
+export type ThawStatus = 'EN_COURS' | 'SURVIE' | 'ECHEC';
+export type ThawSurvival = 'INTACT' | 'PARTIEL' | 'DEGENERE';
+export type Reexpansion = 'COMPLETE' | 'PARTIELLE' | 'ABSENTE';
+export type ThawStepKey = 'SORTIE' | 'TS' | 'DS' | 'WS1' | 'WS2';
+export interface ApiThaw {
+  id: string; cycleId: string; dossierId: string; strawId: string; status: ThawStatus; survival: ThawSurvival | null; damage: number | null; reexpansion: Reexpansion | null;
+  note: string | null; startedAt: string; assessedAt: string | null; operator: string; assessedBy: string | null; steps: { key: ThawStepKey; at: string; by: string }[];
+}
+export interface ApiThawStraw {
+  id: string; code: string; detail: string | null; frozenAt: string; status: StrawStatus; tank: { code: string; name: string }; place: string;
+  pgt: { indication: PgtIndication; status: PgtStatus; result: PgtResult | null; detail: string | null } | null; thaw: ApiThaw | null;
+}
+export interface ApiThawCycle {
+  id: string; attempt: number; stage: string; protocol: string; startedAt: string;
+  dossier: { id: string; number: string; woman: { firstName: string; lastName: string; birthDate: string; bloodGroup: string | null }; partner: { firstName: string; lastName: string } | null };
+  nextTransfer: { startsAt: string; room: string } | null; straws: ApiThawStraw[];
+}
+export interface ApiThawWorklist {
+  steps: { key: ThawStepKey; label: string; seconds: number }[]; cycles: ApiThawCycle[];
+  recent: (ApiThaw & { straw: { id: string; code: string; detail: string | null; dossier: { number: string; woman: { firstName: string; lastName: string } } } | null })[];
 }
 export type ConsentType = 'PRISE_EN_CHARGE' | 'ICSI' | 'CONSERVATION' | 'DEVENIR_EMBRYONS' | 'DON' | 'PGT';
 export type ConsentDecision = 'MAINTIEN_PROJET' | 'DON_COUPLE' | 'DON_RECHERCHE' | 'ARRET_CONSERVATION';

@@ -7,9 +7,9 @@ web/      interface React + TypeScript + Tailwind (20 écrans, données de démo
 server/   API Node.js + Fastify + Prisma + PostgreSQL
 ```
 
-**Modules reliés à l'API** : connexion, tableau de bord (adapté au rôle), agenda, patients & dossiers (création comprise), consultations (brouillon, signature, avenant), démarrage de cycle, monitoring de stimulation et déclenchement, facturation (grille tarifaire, encaissement, reçu, caisse du jour), consentements & registre de conservation, cryobanque (dépôt et sortie avec double contrôle), bloc (ponction et transfert), laboratoire d'embryologie, suivi β-hCG, journal du témoin électronique, grossesse & relais obstétrical, andrologie (spermogramme), AMP-vigilance, statistiques & qualité, staff RCP, diagnostic préimplantatoire (PGT), portail patient.
+**Modules reliés à l'API** : connexion, tableau de bord (adapté au rôle), agenda, patients & dossiers (création comprise), consultations (brouillon, signature, avenant), démarrage de cycle, monitoring de stimulation et déclenchement, facturation (grille tarifaire, encaissement, reçu, caisse du jour), consentements & registre de conservation, cryobanque (dépôt et sortie avec double contrôle), bloc (ponction et transfert), laboratoire d'embryologie, suivi β-hCG, journal du témoin électronique, grossesse & relais obstétrical, andrologie (spermogramme), AMP-vigilance, statistiques & qualité, staff RCP, diagnostic préimplantatoire (PGT), décongélation TEC, portail patient.
 
-Encore en démonstration : le poste « Décongélation TEC » (la décongélation se fait déjà depuis la cryobanque, avec double contrôle et contrôle PGT). Cet écran affiche un bandeau qui le signale.
+Tous les écrans sont désormais reliés à l'API ; les données fictives ne servent plus qu'à la version de démonstration autonome (`npm run build:single`).
 
 ## Démarrage en local
 
@@ -56,6 +56,7 @@ cd server && npm test
 | AMP-vigilance | Numérotation `EI-26-001` · événement grave : déclaration à l'autorité sanitaire sous 48 h, retard signalé sur le tableau de bord · clôture impossible sans cause, actions correctives et, si grave, déclaration |
 | Staff RCP | Réunions planifiées, liste des présents · quorum obligatoire (au moins un médecin et un embryologiste) · seul un médecin présent décide, motif argumenté · fiche de synthèse calculée (tentatives, transferts négatifs, paillettes, spermogramme, vigilance) · suggestions automatiques (2 transferts négatifs, fausse couche, GEU, événement grave) · clôture impossible tant qu'un dossier reste à discuter, dossiers reportés inscrits d'office à la réunion suivante · décisions figées après clôture et reprises dans le dossier patient · compte rendu imprimable |
 | Diagnostic préimplantatoire (PGT) | Consentement PGT signé obligatoire · biopsie d'un blastocyste désigné (J5 à J7, expansion ≥ 3) sous double contrôle du tube · vitrification enchaînée, paillette rattachée au prélèvement · envoi groupé numéroté (`ENV-26-001`) uniquement d'embryons vitrifiés, bordereau sans identité des patients · résultats contrôlés selon l'indication (PGT-A, PGT-M, PGT-SR), mosaïque à préciser · décongélation et transfert refusés si résultat en attente, aneuploïde ou atteint ; mosaïque ou non concluant sur accord explicite et justification · relance au-delà de 3 semaines |
+| Décongélation TEC | Liste des cycles TEC ouverts avec les embryons vitrifiés du dossier et le transfert prévu à l'agenda · **sortie de cuve sous double contrôle** du code de la paillette, mêmes règles qu'en cryobanque (décision de devenir, résultat PGT, accord si mosaïque ou non concluant) · protocole de réchauffement minuté (TS, DS, WS1, WS2), étapes validées dans l'ordre et horodatées · **évaluation de survie sous double contrôle** à la mise en culture (complète, partielle avec % de cellules lysées, dégénéré ; ré-expansion) · transfert refusé tant que la survie n'est pas saisie, ou si l'embryon a dégénéré · taux de survie sur 30 jours |
 | Portail patient | Application mobile séparée (`#/p`), en kreyòl ou en français · accès ouvert par l'accueil depuis le dossier, un numéro par personne · connexion par code SMS (10 min, 5 essais, 3 codes par quart d'heure, aucune indication sur l'existence du numéro) · jeton distinct, refusé sur toutes les routes du personnel · rendez-vous, étape et consignes (heure du déclenchement, jeûne, date de la β-hCG), documents à signer, factures et solde · aucun résultat d'examen · fermeture immédiate de l'accès, connexions et consultations tracées |
 | Statistiques | Calculées sur les cycles réels : fécondation, blastulation, grossesse clinique par transfert et par ponction, grossesses multiples, annulations, freeze-all, hyperstimulations, par tranche d'âge et par technique · export CSV pour tableur en français |
 | Traçabilité | Témoin électronique : concordance calculée par le serveur, **le témoin s'authentifie avec son propre mot de passe**, témoin ≠ opérateur · **dépôt et sortie** de paillette impossibles sans contrôle concordant, authentifié et de moins de 30 min · plan de cuve, emplacement libre proposé, relevés d'azote, historique de chaque paillette |
@@ -88,14 +89,13 @@ docker compose up -d --build  # base + API + interface HTTPS (Caddy) + sauvegard
 
 ## Feuille de route
 
-1. **Relier le poste de décongélation TEC.**
-2. **Portail patient** : configurer l'envoi de SMS (Twilio) et rendre le serveur joignable depuis Internet (voir `docs/deploiement.md`).
-3. **Faire valider le délai de réflexion et les règles de conservation** par un juriste au regard du droit haïtien (le délai est réglable par clinique).
-4. **Mode hors ligne complet** (saisies différées pendant une longue coupure du réseau local) : à envisager après retour d'expérience ; le serveur sur place couvre déjà les coupures d'Internet.
-5. **Langues** : faire relire le kreyòl par un locuteur natif (document fourni) ; traduire ensuite les écrans cliniques si le personnel le souhaite, et le portail patient.
-6. **Rappels** : SMS / WhatsApp pour les rappels d'injection et de rendez-vous.
-7. **Valider la construction Docker** et l'installation complète sur le premier serveur de clinique.
-8. **Exploitation commerciale** : création de clinique en libre-service, abonnements, sauvegardes par établissement.
-9. **Conformité** : cadre du MSPP (Ministère de la Santé publique et de la Population) et règles locales de protection des données, à valider avec un juriste haïtien. Le marquage CE n'est requis que pour une vente dans l'Union européenne.
+1. **Portail patient** : configurer l'envoi de SMS (Twilio) et rendre le serveur joignable depuis Internet (voir `docs/deploiement.md`).
+2. **Faire valider le délai de réflexion et les règles de conservation** par un juriste au regard du droit haïtien (le délai est réglable par clinique).
+3. **Mode hors ligne complet** (saisies différées pendant une longue coupure du réseau local) : à envisager après retour d'expérience ; le serveur sur place couvre déjà les coupures d'Internet.
+4. **Langues** : faire relire le kreyòl par un locuteur natif (document fourni) ; traduire ensuite les écrans cliniques si le personnel le souhaite, et le portail patient.
+5. **Rappels** : SMS / WhatsApp pour les rappels d'injection et de rendez-vous.
+6. **Valider la construction Docker** et l'installation complète sur le premier serveur de clinique.
+7. **Exploitation commerciale** : création de clinique en libre-service, abonnements, sauvegardes par établissement.
+8. **Conformité** : cadre du MSPP (Ministère de la Santé publique et de la Population) et règles locales de protection des données, à valider avec un juriste haïtien. Le marquage CE n'est requis que pour une vente dans l'Union européenne.
 
 Voir `ARCHITECTURE-FRONT.md` pour l'analyse des maquettes d'origine.

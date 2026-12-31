@@ -27,6 +27,23 @@ const effective = (c: Pick<Consent, 'status' | 'dueAt'>) =>
   c.status !== 'SIGNE' && c.status !== 'REFUSE' && c.dueAt && c.dueAt.getTime() < Date.now() ? 'ECHU' : c.status;
 
 /** Contrôle témoin valide pour un code donné : concordant, authentifié, récent, même clinique. */
+/**
+ * Contrôles communs à toute sortie de cuve : paillette encore stockée, décision de devenir compatible,
+ * contrôle PGT (sauf destruction), double contrôle authentifié incluant le code. Renvoie le contrôle témoin.
+ */
+export async function releaseChecks(clinicId: string, s: { id: string; code: string; dossierId: string; status: string }, status: 'DECONGELEE' | 'DETRUITE' | 'TRANSFEREE', b: { witnessEventId?: string; pgtAck?: boolean }) {
+  if (s.status !== 'STOCKEE') throw conflict('Paillette déjà sortie');
+  const last = await lastDecision(s.dossierId);
+  if (status === 'DETRUITE') {
+    const confirmed = await prisma.consent.findFirst({ where: { dossierId: s.dossierId, status: 'SIGNE', decision: 'ARRET_CONSERVATION', confirmsId: { not: null } } });
+    if (!confirmed || last?.decision !== 'ARRET_CONSERVATION') throw badRequest("Destruction impossible : il faut une décision d'arrêt de conservation signée puis confirmée après le délai de réflexion");
+  } else if (last && last.decision !== 'MAINTIEN_PROJET') {
+    throw badRequest(`Sortie refusée : la dernière décision signée pour ce dossier est « ${decisionLabel[last.decision!]} »`);
+  }
+  if (status !== 'DETRUITE') await pgtGate([s.id], { ack: b.pgtAck });
+  return requireWitness(clinicId, b.witnessEventId, s.code);
+}
+
 export async function requireWitness(clinicId: string, witnessEventId: string | undefined, code: string) {
   if (!witnessEventId) throw badRequest('Double contrôle (témoin) requis');
   const w = await prisma.witnessEvent.findFirst({ where: { id: witnessEventId, clinicId } });
@@ -124,10 +141,12 @@ export async function cryoRoutes(app: FastifyInstance) {
       orderBy: { frozenAt: 'desc' }, take: 300,
     });
     const pgt = await prisma.pgtBiopsy.findMany({ where: { strawId: { in: rows.map((s) => s.id) } }, select: { strawId: true, tubeCode: true, indication: true, status: true, result: true, resultDetail: true } });
+    const thaws = await prisma.thaw.findMany({ where: { strawId: { in: rows.map((s) => s.id) } }, select: { strawId: true, status: true, survival: true, reexpansion: true, assessedAt: true } });
     return rows.map((s) => {
       const c = s.dossier.consents[0];
       const p = pgt.find((x) => x.strawId === s.id);
-      return { ...s, dossier: { ...s.dossier, consents: undefined }, conservation: c ? effective(c) : null, pgt: p ? { tubeCode: p.tubeCode, indication: p.indication, status: p.status, result: p.result, detail: p.resultDetail } : null };
+      const t = thaws.find((x) => x.strawId === s.id);
+      return { ...s, dossier: { ...s.dossier, consents: undefined }, conservation: c ? effective(c) : null, pgt: p ? { tubeCode: p.tubeCode, indication: p.indication, status: p.status, result: p.result, detail: p.resultDetail } : null, thaw: t ? { status: t.status, survival: t.survival, reexpansion: t.reexpansion, assessedAt: t.assessedAt } : null };
     });
   });
 
@@ -187,16 +206,7 @@ export async function cryoRoutes(app: FastifyInstance) {
     const b = parse(z.object({ status: z.enum(['DECONGELEE', 'DETRUITE', 'TRANSFEREE']), witnessEventId: z.string().optional(), reason: z.string().optional(), pgtAck: z.boolean().optional() }), req.body);
     const s = await prisma.straw.findFirst({ where: { id, clinicId: req.user.clinicId } });
     if (!s) throw notFound('Paillette');
-    if (s.status !== 'STOCKEE') throw conflict('Paillette déjà sortie');
-    const last = await lastDecision(s.dossierId);
-    if (b.status === 'DETRUITE') {
-      const confirmed = await prisma.consent.findFirst({ where: { dossierId: s.dossierId, status: 'SIGNE', decision: 'ARRET_CONSERVATION', confirmsId: { not: null } } });
-      if (!confirmed || last?.decision !== 'ARRET_CONSERVATION') throw badRequest("Destruction impossible : il faut une décision d'arrêt de conservation signée puis confirmée après le délai de réflexion");
-    } else if (last && last.decision !== 'MAINTIEN_PROJET') {
-      throw badRequest(`Sortie refusée : la dernière décision signée pour ce dossier est « ${decisionLabel[last.decision!]} »`);
-    }
-    if (b.status !== 'DETRUITE') await pgtGate([s.id], { ack: b.pgtAck });
-    const w = await requireWitness(req.user.clinicId, b.witnessEventId, s.code);
+    const w = await releaseChecks(req.user.clinicId, s, b.status, b);
     const u = await prisma.straw.update({ where: { id }, data: { status: b.status } });
     await audit(req, 'RELEASE', 'Straw', id, { code: s.code, status: b.status, witness: w.id, reason: b.reason });
     return u;

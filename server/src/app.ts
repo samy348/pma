@@ -18,6 +18,7 @@ import { consentRoutes, cryoRoutes, witnessRoutes } from './routes/traceability.
 import { andrologyRoutes, pregnancyRoutes, statsRoutes, vigilanceRoutes } from './routes/modules.js';
 import { staffRoutes } from './routes/staff.js';
 import { pgtRoutes } from './routes/pgt.js';
+import { thawRoutes } from './routes/thaw.js';
 import { portalRoutes } from './routes/portal.js';
 
 export async function buildApp() {
@@ -57,7 +58,7 @@ export async function buildApp() {
   });
 
   await app.register(async (api) => {
-    for (const r of [authRoutes, userRoutes, patientRoutes, dossierRoutes, consultationRoutes, cycleRoutes, cryoRoutes, witnessRoutes, consentRoutes, appointmentRoutes, billingRoutes, adminRoutes, pregnancyRoutes, andrologyRoutes, vigilanceRoutes, statsRoutes, staffRoutes, pgtRoutes, portalRoutes]) await api.register(r);
+    for (const r of [authRoutes, userRoutes, patientRoutes, dossierRoutes, consultationRoutes, cycleRoutes, cryoRoutes, witnessRoutes, consentRoutes, appointmentRoutes, billingRoutes, adminRoutes, pregnancyRoutes, andrologyRoutes, vigilanceRoutes, statsRoutes, staffRoutes, pgtRoutes, thawRoutes, portalRoutes]) await api.register(r);
   }, { prefix: '/api/v1' });
 
   return app;

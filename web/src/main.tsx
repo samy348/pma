@@ -24,6 +24,7 @@ import AndrologieApi from './pages/api/AndrologieApi';
 import VigilanceApi from './pages/api/VigilanceApi';
 import StaffApi from './pages/api/StaffApi';
 import PgtApi from './pages/api/PgtApi';
+import DecongelationApi from './pages/api/DecongelationApi';
 import PatientPortal from './pages/portal/PatientPortal';
 import PortalInfo from './pages/api/PortalInfo';
 import StatsApi from './pages/api/StatsApi';
@@ -63,7 +64,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="labo/andrologie" element={DEMO ? <Andrology /> : <AndrologieApi />} />
             <Route path="labo/pgt" element={DEMO ? <Pgt /> : <PgtApi />} />
             <Route path="labo/cryobanque" element={DEMO ? <Cryobank /> : <CryobanqueApi />} />
-            <Route path="labo/decongelation" element={<Thaw />} />
+            <Route path="labo/decongelation" element={DEMO ? <Thaw /> : <DecongelationApi />} />
             <Route path="labo/temoin" element={DEMO ? <Witness /> : <TemoinApi />} />
             <Route path="admin/consentements" element={DEMO ? <Consents /> : <ConsentementsApi />} />
             <Route path="admin/vigilance" element={DEMO ? <VigilancePage /> : <VigilanceApi />} />
