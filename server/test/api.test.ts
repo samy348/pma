@@ -32,6 +32,15 @@ describe('Authentification & rôles', () => {
     const r = await desk.post(`/cycles/${cycleId}/scans`, { day: 10, right: [20], left: [19] });
     expect(r.status).toBe(403);
   });
+  it("accueil : voit l'étape du cycle en cours via le dossier, sans accès au détail clinique ni démarrage de cycle", async () => {
+    const d5 = await prisma.dossier.findFirstOrThrow({ where: { woman: { lastName: 'Désir', firstName: 'Nathalie' } }, include: { cycles: true } });
+    const open = d5.cycles.find((c) => !c.closedAt)!;
+    const r = await desk.get(`/dossiers/${d5.id}`);
+    expect(r.status).toBe(200);
+    expect(r.body.cycles.find((c: { closedAt: string | null }) => !c.closedAt)).toMatchObject({ id: open.id, stage: 'DECLENCHEMENT' });
+    expect((await desk.get(`/cycles/${open.id}`)).status).toBe(403);
+    expect((await desk.post(`/dossiers/${d5.id}/cycles`, { technique: 'ICSI', protocol: 'Antagoniste' })).status).toBe(403);
+  });
   it("seul l'administrateur crée des comptes", async () => {
     const body = { email: 'nouveau@demo.ht', name: 'Nouvel Utilisateur', role: 'ACCUEIL', password: 'Un-Mot-De-Passe-Long' };
     expect((await dir.post('/users', body)).status).toBe(403);

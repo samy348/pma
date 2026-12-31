@@ -1,28 +1,36 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, LayoutDashboard, Stethoscope, Play } from 'lucide-react';
-import { api, type ApiReminder, type ReminderChannel, type ApiConsultation, type ApiCycleDetail, type ApiDossier, type ApiStaffDecision, type ApiVitals, type ApiPgtBiopsy } from '../../lib/api';
+import { api, type ApiCycle, type ApiRole, type ApiStage, type ApiReminder, type ReminderChannel, type ApiConsultation, type ApiCycleDetail, type ApiDossier, type ApiStaffDecision, type ApiVitals, type ApiPgtBiopsy } from '../../lib/api';
 import { PgtBadge } from '../../components/pgt';
 import { decisionLabel } from './StaffApi';
 import { ReminderTable, channelLabel } from './RappelsApi';
-import { toCouple } from '../../lib/adapters';
+import { stageFromApi, toCouple } from '../../lib/adapters';
 import { useAsync } from '../../lib/useAsync';
 import { useAuth } from '../../lib/auth';
 import { useApp } from '../../lib/store';
-import { partnerLabel, projectLabel, type Couple } from '../../data/mock';
+import { STAGES, partnerLabel, projectLabel, type Couple } from '../../data/mock';
 import { Alert, Badge, Button, Card, Field, Metric, Modal, Tabs, inputCls, cx } from '../../components/ui';
 import { CycleStepper, PatientBanner } from '../../components/patient';
 import { FollicleChart } from '../../components/charts';
 import { ConsultationsView, type Consult, type Vitals } from '../Consultations';
 
+// Mêmes groupes que le serveur (server/src/lib/auth.ts) : R.soignants lit le détail d'un cycle, R.clinique en démarre un. ADMIN a tous les droits.
+const CYCLE_READERS: ApiRole[] = ['MEDECIN', 'COORDINATRICE', 'EMBRYOLOGISTE', 'DIRECTION', 'ADMIN'];
+const CYCLE_STARTERS: ApiRole[] = ['MEDECIN', 'COORDINATRICE', 'DIRECTION', 'ADMIN'];
+
 const consentLabel: Record<string, string> = { PRISE_EN_CHARGE: 'Prise en charge', ICSI: 'ICSI', CONSERVATION: 'Conservation (annuel)', DEVENIR_EMBRYONS: 'Devenir des embryons', DON: 'Don de gamètes', PGT: 'Diagnostic préimplantatoire' };
 
 export default function DossierApi() {
   const { id = '' } = useParams();
+  const { me } = useAuth();
+  const canReadCycle = !!me && CYCLE_READERS.includes(me.role);
+  const canStartCycle = !!me && CYCLE_STARTERS.includes(me.role);
   const [tab, setTab] = useState<'synthese' | 'consultations'>('synthese');
   const { data: d, error, loading, reload } = useAsync(() => api.get<ApiDossier>(`/dossiers/${id}`), [id]);
   const openCycle = d?.cycles?.find((c) => !c.closedAt);
-  const cycle = useAsync(() => (openCycle ? api.get<ApiCycleDetail>(`/cycles/${openCycle.id}`) : Promise.resolve(null)), [openCycle?.id]);
+  // L'accueil n'a pas accès au détail clinique du cycle (échographies, hormones, embryons) : pas de requête, carte neutre.
+  const cycle = useAsync(() => (openCycle && canReadCycle ? api.get<ApiCycleDetail>(`/cycles/${openCycle.id}`) : Promise.resolve(null)), [openCycle?.id, canReadCycle]);
 
   if (loading && !d) return <div className="py-20 text-center text-muted">Chargement du dossier…</div>;
   if (error || !d) return <div className="py-20 text-center text-muted">{error ?? 'Dossier introuvable'} · <Link className="text-brand-600 underline" to="/patients">Retour à la liste</Link></div>;
@@ -37,13 +45,13 @@ export default function DossierApi() {
         { id: 'synthese', label: <span className="flex items-center gap-1"><LayoutDashboard size={13} />Synthèse</span> },
         { id: 'consultations', label: <span className="flex items-center gap-1"><Stethoscope size={13} />Consultations</span> },
       ]} />
-      {tab === 'synthese' && <Synthese d={d} c={c} cycle={cycle.data ?? null} onChanged={() => void reload()} />}
+      {tab === 'synthese' && <Synthese d={d} c={c} cycle={cycle.data ?? null} openCycle={openCycle ?? null} cycleLoading={cycle.loading} canStartCycle={canStartCycle} onChanged={() => void reload()} />}
       {tab === 'consultations' && <ConsultationsApi d={d} c={c} />}
     </div>
   );
 }
 
-function Synthese({ d, c, cycle, onChanged }: { d: ApiDossier; c: Couple; cycle: ApiCycleDetail | null; onChanged: () => void }) {
+function Synthese({ d, c, cycle, openCycle, cycleLoading, canStartCycle, onChanged }: { d: ApiDossier; c: Couple; cycle: ApiCycleDetail | null; openCycle: ApiCycle | null; cycleLoading: boolean; canStartCycle: boolean; onChanged: () => void }) {
   const [starting, setStarting] = useState(false);
   const pending = (d.consents ?? []).filter((x) => x.status !== 'SIGNE');
   return (
@@ -57,10 +65,17 @@ function Synthese({ d, c, cycle, onChanged }: { d: ApiDossier; c: Couple; cycle:
             {cycle.advice && <p className="mt-3 rounded-md bg-sunken p-2.5 text-xs"><b>Aide à la décision :</b> {cycle.advice.title}. {cycle.advice.detail}</p>}
             {cycle.hcg.length > 0 && <p className="mt-2 text-xs"><b>β-hCG :</b> {cycle.hcgVerdict.label}{cycle.hcgVerdict.doublingH ? ` · doublement ${cycle.hcgVerdict.doublingH} h` : ''}</p>}
           </Card>
+        ) : openCycle ? (
+          // Cycle en cours sans détail clinique (rôle non soignant, ou détail en cours de chargement / indisponible)
+          <Card title={`Cycle en cours : ${stageLabel(openCycle.stage)}`} subtitle={`${openCycle.technique.replace('_', '-')} #${openCycle.attempt} · ${openCycle.protocol} · démarré le ${new Date(openCycle.startedAt).toLocaleDateString('fr-FR')}`}>
+            <p className="text-sm text-muted">{cycleLoading ? 'Chargement du cycle…' : 'Le suivi clinique du cycle est réservé à l’équipe soignante.'}</p>
+          </Card>
         ) : (
           <Card title="Aucun cycle en cours">
-            <p className="text-sm text-muted">Démarrez un cycle pour saisir le monitoring, la ponction et le transfert.</p>
-            <Button variant="primary" className="mt-3" icon={<Play size={14} />} onClick={() => setStarting(true)}>Démarrer un cycle</Button>
+            {canStartCycle ? <>
+              <p className="text-sm text-muted">Démarrez un cycle pour saisir le monitoring, la ponction et le transfert.</p>
+              <Button variant="primary" className="mt-3" icon={<Play size={14} />} onClick={() => setStarting(true)}>Démarrer un cycle</Button>
+            </> : <p className="text-sm text-muted">Le démarrage d’un cycle est fait par l’équipe clinique.</p>}
           </Card>
         )}
         <Card title="Historique des cycles">
@@ -102,7 +117,7 @@ function Synthese({ d, c, cycle, onChanged }: { d: ApiDossier; c: Couple; cycle:
           </ul>
         </Card>
       </div>
-      {starting && <StartCycle dossierId={d.id} onClose={() => setStarting(false)} onDone={() => { setStarting(false); onChanged(); }} />}
+      {starting && canStartCycle && <StartCycle dossierId={d.id} onClose={() => setStarting(false)} onDone={() => { setStarting(false); onChanged(); }} />}
     </div>
   );
 }
@@ -233,6 +248,7 @@ function StaffDecisions({ dossierId }: { dossierId: string }) {
     </Card>
   );
 }
+const stageLabel = (s: ApiStage) => STAGES.find((x) => x.id === stageFromApi[s])?.label ?? s;
 const Row = ({ k, v }: { k: string; v: React.ReactNode }) => <div className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>;
 
 function StartCycle({ dossierId, onClose, onDone }: { dossierId: string; onClose: () => void; onDone: () => void }) {
