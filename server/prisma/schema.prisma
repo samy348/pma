@@ -416,6 +416,7 @@ enum ConsentType {
   CONSERVATION
   DEVENIR_EMBRYONS
   DON
+  PGT
 }
 
 enum ConsentDecision {
@@ -797,5 +798,67 @@ model StaffCase {
   createdAt    DateTime           @default(now())
 
   @@unique([meetingId, dossierId])
+  @@index([dossierId])
+}
+
+// ───────────────────────── Diagnostic préimplantatoire (PGT) ─────────────────────────
+
+enum PgtIndication {
+  PGT_A  // aneuploïdies
+  PGT_M  // maladie monogénique
+  PGT_SR // remaniement chromosomique
+}
+
+enum PgtStatus {
+  BIOPSIE
+  ENVOYE
+  RESULTAT
+}
+
+enum PgtResult {
+  EUPLOIDE
+  ANEUPLOIDE
+  MOSAIQUE
+  INDEMNE
+  ATTEINT
+  NON_CONCLUANT
+}
+
+model PgtShipment {
+  id        String       @id @default(cuid())
+  clinicId  String
+  number    String
+  lab       String
+  carrier   String?
+  tracking  String?
+  sentAt    DateTime     @default(now())
+  createdBy String
+  biopsies  PgtBiopsy[]
+
+  @@unique([clinicId, number])
+}
+
+model PgtBiopsy {
+  id             String        @id @default(cuid())
+  clinicId       String
+  cycleId        String
+  embryoId       String        @unique
+  dossierId      String
+  tubeCode       String
+  indication     PgtIndication
+  cells          Int
+  biopsiedAt     DateTime      @default(now())
+  operatorId     String
+  witnessEventId String
+  strawId        String?       @unique
+  shipmentId     String?
+  shipment       PgtShipment?  @relation(fields: [shipmentId], references: [id])
+  status         PgtStatus     @default(BIOPSIE)
+  result         PgtResult?
+  resultDetail   String?
+  resultAt       DateTime?
+  resultById     String?
+
+  @@unique([clinicId, tubeCode])
   @@index([dossierId])
 }

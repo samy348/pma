@@ -356,6 +356,7 @@ export const fr = {
   'cons.t.ICSI': 'ICSI',
   'cons.t.CONSERVATION': 'Conservation annuelle',
   'cons.t.DEVENIR_EMBRYONS': 'Devenir des embryons',
+  'cons.t.PGT': 'Diagnostic préimplantatoire (PGT)',
   'cons.t.DON': 'Don de gamètes',
   'cons.s.A_RECUEILLIR': 'À recueillir',
   'cons.s.ENVOYE': 'Relance envoyée',

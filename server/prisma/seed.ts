@@ -15,7 +15,7 @@ async function main() {
   if (process.env.NODE_ENV === 'production') throw new Error('Seed interdit en production');
 
   // Remise à zéro (les tables en ajout seul sont vidées par TRUNCATE, qui ne déclenche pas les triggers ligne)
-  await prisma.$executeRawUnsafe(`TRUNCATE "StaffCase","StaffMeeting","AdverseEvent","SpermAnalysis","PregnancyEcho","IdempotencyRecord","Payment","InvoiceLine","Invoice","Tariff","AuditLog","WitnessEvent","Appointment","Consent","Straw","TankReading","Tank","Embryo","HcgResult","Scan","Cycle","Consultation","Dossier","Patient","Counter","User","Clinic" RESTART IDENTITY CASCADE`);
+  await prisma.$executeRawUnsafe(`TRUNCATE "PgtBiopsy","PgtShipment","StaffCase","StaffMeeting","AdverseEvent","SpermAnalysis","PregnancyEcho","IdempotencyRecord","Payment","InvoiceLine","Invoice","Tariff","AuditLog","WitnessEvent","Appointment","Consent","Straw","TankReading","Tank","Embryo","HcgResult","Scan","Cycle","Consultation","Dossier","Patient","Counter","User","Clinic" RESTART IDENTITY CASCADE`);
 
   const clinic = await prisma.clinic.create({ data: { name: 'Centre de Fertilité Démo · Pétion-Ville', address: 'Pétion-Ville, Haïti', phone: '+509 0000 0000' } });
   const hash = await bcrypt.hash(DEMO_PASSWORD, 12);
@@ -176,6 +176,38 @@ async function main() {
     const c = await prisma.cycle.create({ data: { clinicId: clinic.id, dossierId: d9.id, attempt: att, technique: 'ICSI', protocol: 'Antagoniste', stage: 'CLOS', startedAt: d(start), oocytes: 6, mii: 5, fertilized: 3, opuAt: d(start + 12), transferAt: d(start + 17), embryosTransferred: 1, transferDetails: { items: ['E1 3BB'], embryoDay: 5 }, outcome: 'NEGATIF', closedAt: d(start + 30) } });
     await embryosOf(c.id, ['3BB', '2BC', 'Arrêt']);
   }
+
+  // Diagnostic préimplantatoire : prélèvements envoyés en attente de résultat (Beauvoir), cohorte J5 à biopsier (Michel)
+  const w10 = await p('Nadine', 'Beauvoir', '1987-03-02', 'F');
+  const m10 = await p('Frantz', 'Beauvoir', '1984-06-19', 'M');
+  const d10 = await dossier({ projectType: 'COUPLE', womanId: w10.id, partnerId: m10.id, indication: 'Fausses couches à répétition · translocation équilibrée exclue', amh: 2.4, cfa: 14, bmi: 23.5 });
+  const h10 = await prisma.cycle.create({ data: { clinicId: clinic.id, dossierId: d10.id, attempt: 1, technique: 'ICSI', protocol: 'Antagoniste', stage: 'CLOS', startedAt: d(-52), oocytes: 13, mii: 11, fertilized: 8, opuAt: d(-40), outcome: 'FREEZE_ALL', closedAt: d(-34) } });
+  await prisma.embryo.createMany({ data: [['E1', '5AA'], ['E2', '4AB'], ['E3', '4BB']].map(([label, grade]) => ({ cycleId: h10.id, label, day: 5, grade, fate: 'BIOPSIE' as const })) });
+  await prisma.cycle.create({ data: { clinicId: clinic.id, dossierId: d10.id, attempt: 2, technique: 'TEC', protocol: 'Cycle substitué', stage: 'BILAN', startedAt: d(-3) } });
+  await prisma.consent.createMany({ data: [
+    { clinicId: clinic.id, dossierId: d10.id, type: 'ICSI', status: 'SIGNE', signers: ['Nadine Beauvoir', 'Frantz Beauvoir'], signerIds: [w10.id, m10.id], signedAt: d(-55) },
+    { clinicId: clinic.id, dossierId: d10.id, type: 'PGT', status: 'SIGNE', signers: ['Nadine Beauvoir', 'Frantz Beauvoir'], signerIds: [w10.id, m10.id], signedAt: d(-55) },
+    { clinicId: clinic.id, dossierId: d10.id, type: 'CONSERVATION', status: 'SIGNE', decision: 'MAINTIEN_PROJET', signers: ['Nadine Beauvoir', 'Frantz Beauvoir'], signerIds: [w10.id, m10.id], signedAt: d(-35) },
+  ] });
+  const yyPgt = String(new Date().getFullYear()).slice(2);
+  const ship = await prisma.pgtShipment.create({ data: { clinicId: clinic.id, number: `ENV-${yyPgt}-001`, lab: 'Laboratoire de génétique partenaire (Miami)', carrier: 'DHL Express', tracking: '7741 0392 18', sentAt: d(-33), createdBy: emb.id } });
+  await prisma.counter.create({ data: { clinicId: clinic.id, key: `ENV-${yyPgt}`, value: 1 } });
+  for (const [i, e] of (await prisma.embryo.findMany({ where: { cycleId: h10.id }, orderBy: { label: 'asc' } })).entries()) {
+    const code = `CRY-${yyPgt}-010${i + 1}`;
+    const tube = `PGT-${d10.number.slice(4)}-1-${e.label}`;
+    const straw = await prisma.straw.create({ data: { clinicId: clinic.id, code, dossierId: d10.id, type: 'EMBRYON', detail: `Blasto J5 ${e.grade} · biopsié (${tube})`, frozenAt: d(-35), tankId: t1.id, canister: 'A4', cane: '01', position: i + 1 } });
+    const we = await prisma.witnessEvent.create({ data: { clinicId: clinic.id, step: 'Biopsie PGT → tube', expected: [tube], scanned: [tube], ok: true, witnessVerified: true, operatorId: emb.id, witnessId: md.id, at: d(-35) } });
+    await prisma.pgtBiopsy.create({ data: { clinicId: clinic.id, cycleId: h10.id, embryoId: e.id, dossierId: d10.id, tubeCode: tube, indication: 'PGT_A', cells: [6, 5, 7][i], biopsiedAt: d(-35), operatorId: emb.id, witnessEventId: we.id, strawId: straw.id, shipmentId: ship.id, status: 'ENVOYE' } });
+  }
+  const w11 = await p('Roseline', 'Michel', '1986-11-08', 'F');
+  const m11 = await p('Jacky', 'Michel', '1982-01-30', 'M');
+  const d11 = await dossier({ projectType: 'COUPLE', womanId: w11.id, partnerId: m11.id, indication: 'Âge maternel · PGT-A', amh: 1.6, cfa: 10, bmi: 24.2 });
+  const c11 = await prisma.cycle.create({ data: { clinicId: clinic.id, dossierId: d11.id, attempt: 1, technique: 'ICSI', protocol: 'Antagoniste', stage: 'CULTURE', startedAt: d(-17), oocytes: 12, mii: 10, fertilized: 8, opuAt: d(-5, 9) } });
+  await prisma.embryo.createMany({ data: ([['E1', '4AA', 'BIOPSIE'], ['E2', '4AB', 'BIOPSIE'], ['E3', '3BB', 'VITRIFIER'], ['E4', '2CC', 'BIOPSIE'], ['E5', 'Arrêt', 'ARRET']] as const).map(([label, grade, fate]) => ({ cycleId: c11.id, label, day: 5, grade, fate })) });
+  await prisma.consent.createMany({ data: [
+    { clinicId: clinic.id, dossierId: d11.id, type: 'ICSI', status: 'SIGNE', signers: ['Roseline Michel', 'Jacky Michel'], signerIds: [w11.id, m11.id], signedAt: d(-20) },
+    { clinicId: clinic.id, dossierId: d11.id, type: 'PGT', status: 'SIGNE', signers: ['Roseline Michel', 'Jacky Michel'], signerIds: [w11.id, m11.id], signedAt: d(-20) },
+  ] });
 
   // Staff RCP : réunion passée (décision pour la grossesse gémellaire), réunion du jour, réunion suivante
   const past = await prisma.staffMeeting.create({ data: { clinicId: clinic.id, scheduledAt: at(-46, 16), title: 'Staff pluridisciplinaire', status: 'CLOSE', closedAt: at(-46, 17), attendeeIds: [md.id, emb.id, nurse.id], createdBy: nurse.id } });

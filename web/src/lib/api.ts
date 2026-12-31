@@ -167,8 +167,9 @@ export interface ApiStraw {
   tank: { id: string; code: string; name: string };
   dossier: { id: string; number: string; woman: { firstName: string; lastName: string }; partner?: { firstName: string } | null };
   conservation: string | null;
+  pgt?: { tubeCode: string; indication: PgtIndication; status: PgtStatus; result: PgtResult | null; detail: string | null } | null;
 }
-export type ConsentType = 'PRISE_EN_CHARGE' | 'ICSI' | 'CONSERVATION' | 'DEVENIR_EMBRYONS' | 'DON';
+export type ConsentType = 'PRISE_EN_CHARGE' | 'ICSI' | 'CONSERVATION' | 'DEVENIR_EMBRYONS' | 'DON' | 'PGT';
 export type ConsentDecision = 'MAINTIEN_PROJET' | 'DON_COUPLE' | 'DON_RECHERCHE' | 'ARRET_CONSERVATION';
 export interface ApiConsent {
   id: string; type: ConsentType; status: 'A_RECUEILLIR' | 'ENVOYE' | 'SIGNE' | 'EXPIRE' | 'REFUSE'; effectiveStatus: string;
@@ -235,3 +236,20 @@ export interface ApiStaffCase { id: string; dossierId: string; reason: string; s
 export interface ApiStaffMeeting extends Omit<ApiStaffMeetingRow, 'caseCount' | 'decided'> { attendeeIds: string[]; attendees: { id: string; name: string; role: ApiRole }[]; quorum: { ok: boolean; count: number }; cases: ApiStaffCase[] }
 export interface ApiStaffSuggestion { dossierId: string; number: string; patient: string; age: number; reasons: string[] }
 export interface ApiStaffDecision { id: string; reason: string; status: StaffCaseStatus; decisionType: StaffDecisionType | null; decision: string | null; decidedAt: string | null; meeting: { id: string; scheduledAt: string; title: string; status: 'PLANIFIEE' | 'CLOSE' } }
+
+export type PgtIndication = 'PGT_A' | 'PGT_M' | 'PGT_SR';
+export type PgtStatus = 'BIOPSIE' | 'ENVOYE' | 'RESULTAT';
+export type PgtResult = 'EUPLOIDE' | 'ANEUPLOIDE' | 'MOSAIQUE' | 'INDEMNE' | 'ATTEINT' | 'NON_CONCLUANT';
+export interface ApiPgtBiopsy {
+  id: string; cycleId: string; dossierId: string; tubeCode: string; indication: PgtIndication; cells: number; biopsiedAt: string; status: PgtStatus;
+  result: PgtResult | null; resultDetail: string | null; resultAt: string | null; strawId: string | null;
+  shipment: { id: string; number: string; lab: string; sentAt: string; tracking: string | null; carrier: string | null } | null;
+  embryo: { id: string; label: string; day: number; grade: string | null } | null;
+  straw: { id: string; code: string; status: StrawStatus } | null;
+  dossier: { id: string; number: string; patient: string };
+}
+export interface ApiPgtWorkItem {
+  cycleId: string; dossierId: string; number: string; attempt: number; technique: string; stage: string; patient: string; age: number; consent: 'SIGNE' | 'A_RECUEILLIR' | 'ABSENT';
+  embryos: { id: string; label: string; day: number; grade: string | null; biopsy: (Omit<ApiPgtBiopsy, 'shipment' | 'embryo' | 'straw' | 'dossier'> & { strawCode: string | null }) | null }[];
+}
+export interface ApiPgtShipment { id: string; number: string; lab: string; carrier: string | null; tracking: string | null; sentAt: string; count: number; results: number }

@@ -6,6 +6,7 @@ import { prisma } from '../db.js';
 import { guard, R } from '../lib/auth.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, conflict, notFound, parse } from '../lib/errors.js';
+import { pgtGate } from './pgt.js';
 
 // Règles de traçabilité des gamètes et embryons :
 // · toute entrée ou sortie de cuve exige un double contrôle (témoin authentifié, < 30 min, code scanné)
@@ -122,9 +123,11 @@ export async function cryoRoutes(app: FastifyInstance) {
       include: { tank: { select: { id: true, code: true, name: true } }, dossier: { select: { id: true, number: true, woman: { select: { firstName: true, lastName: true } }, partner: { select: { firstName: true } }, consents: { where: { type: 'CONSERVATION' }, orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, dueAt: true } } } } },
       orderBy: { frozenAt: 'desc' }, take: 300,
     });
+    const pgt = await prisma.pgtBiopsy.findMany({ where: { strawId: { in: rows.map((s) => s.id) } }, select: { strawId: true, tubeCode: true, indication: true, status: true, result: true, resultDetail: true } });
     return rows.map((s) => {
       const c = s.dossier.consents[0];
-      return { ...s, dossier: { ...s.dossier, consents: undefined }, conservation: c ? effective(c) : null };
+      const p = pgt.find((x) => x.strawId === s.id);
+      return { ...s, dossier: { ...s.dossier, consents: undefined }, conservation: c ? effective(c) : null, pgt: p ? { tubeCode: p.tubeCode, indication: p.indication, status: p.status, result: p.result, detail: p.resultDetail } : null };
     });
   });
 
@@ -181,7 +184,7 @@ export async function cryoRoutes(app: FastifyInstance) {
    */
   app.post('/straws/:id/release', guard(app, R.laboEcriture), async (req) => {
     const { id } = req.params as { id: string };
-    const b = parse(z.object({ status: z.enum(['DECONGELEE', 'DETRUITE', 'TRANSFEREE']), witnessEventId: z.string().optional(), reason: z.string().optional() }), req.body);
+    const b = parse(z.object({ status: z.enum(['DECONGELEE', 'DETRUITE', 'TRANSFEREE']), witnessEventId: z.string().optional(), reason: z.string().optional(), pgtAck: z.boolean().optional() }), req.body);
     const s = await prisma.straw.findFirst({ where: { id, clinicId: req.user.clinicId } });
     if (!s) throw notFound('Paillette');
     if (s.status !== 'STOCKEE') throw conflict('Paillette déjà sortie');
@@ -192,6 +195,7 @@ export async function cryoRoutes(app: FastifyInstance) {
     } else if (last && last.decision !== 'MAINTIEN_PROJET') {
       throw badRequest(`Sortie refusée : la dernière décision signée pour ce dossier est « ${decisionLabel[last.decision!]} »`);
     }
+    if (b.status !== 'DETRUITE') await pgtGate([s.id], { ack: b.pgtAck });
     const w = await requireWitness(req.user.clinicId, b.witnessEventId, s.code);
     const u = await prisma.straw.update({ where: { id }, data: { status: b.status } });
     await audit(req, 'RELEASE', 'Straw', id, { code: s.code, status: b.status, witness: w.id, reason: b.reason });
@@ -247,7 +251,7 @@ export async function consentRoutes(app: FastifyInstance) {
 
   app.post('/dossiers/:id/consents', guard(app, R.tous), async (req, reply) => {
     const { id } = req.params as { id: string };
-    const b = parse(z.object({ type: z.enum(['PRISE_EN_CHARGE', 'ICSI', 'CONSERVATION', 'DEVENIR_EMBRYONS', 'DON']), dueAt: z.coerce.date().optional() }), req.body);
+    const b = parse(z.object({ type: z.enum(['PRISE_EN_CHARGE', 'ICSI', 'CONSERVATION', 'DEVENIR_EMBRYONS', 'DON', 'PGT']), dueAt: z.coerce.date().optional() }), req.body);
     const d = await dossierOf(req.user.clinicId, id);
     const c = await prisma.consent.create({ data: { ...b, clinicId: d.clinicId, dossierId: d.id } });
     await audit(req, 'CREATE', 'Consent', c.id, b);
