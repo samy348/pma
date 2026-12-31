@@ -1,6 +1,11 @@
 // Données de démonstration — identités fictives. Ne jamais exécuter en production.
 import { PrismaClient, type Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { dayRange, localYmd } from '../src/lib/time.js';
+
+const TZ = 'America/Port-au-Prince';
+/** Heure locale de la clinique (jour J + offset). */
+const at = (offsetDays: number, h: number, m = 0) => new Date(dayRange(TZ, localYmd(new Date(Date.now() + offsetDays * 86_400_000), TZ)).start.getTime() + (h * 60 + m) * 60_000);
 
 const prisma = new PrismaClient();
 const DEMO_PASSWORD = 'Demo-Artis-2026';
@@ -10,7 +15,7 @@ async function main() {
   if (process.env.NODE_ENV === 'production') throw new Error('Seed interdit en production');
 
   // Remise à zéro (les tables en ajout seul sont vidées par TRUNCATE, qui ne déclenche pas les triggers ligne)
-  await prisma.$executeRawUnsafe(`TRUNCATE "Payment","InvoiceLine","Invoice","AuditLog","WitnessEvent","Appointment","Consent","Straw","TankReading","Tank","Embryo","HcgResult","Scan","Cycle","Consultation","Dossier","Patient","Counter","User","Clinic" RESTART IDENTITY CASCADE`);
+  await prisma.$executeRawUnsafe(`TRUNCATE "Payment","InvoiceLine","Invoice","Tariff","AuditLog","WitnessEvent","Appointment","Consent","Straw","TankReading","Tank","Embryo","HcgResult","Scan","Cycle","Consultation","Dossier","Patient","Counter","User","Clinic" RESTART IDENTITY CASCADE`);
 
   const clinic = await prisma.clinic.create({ data: { name: 'Centre de Fertilité Démo · Pétion-Ville', address: 'Pétion-Ville, Haïti', phone: '+509 0000 0000' } });
   const hash = await bcrypt.hash(DEMO_PASSWORD, 12);
@@ -82,16 +87,36 @@ async function main() {
   ] });
   await prisma.consent.create({ data: { clinicId: clinic.id, dossierId: d3.id, type: 'CONSERVATION', dueAt: d(10) } });
 
-  // Agenda du jour
+  // Agenda du jour (heure de Port-au-Prince)
   await prisma.appointment.createMany({ data: [
-    { clinicId: clinic.id, dossierId: d1.id, type: 'ECHO', startsAt: d(0, 8), endsAt: d(0, 8, 20), room: 'Box écho 1', staffId: md.id, status: 'TERMINE' },
-    { clinicId: clinic.id, dossierId: d3.id, type: 'CONSULTATION', startsAt: d(0, 10), endsAt: d(0, 10, 30), room: 'Cabinet 2', staffId: md.id },
-    { clinicId: clinic.id, dossierId: d4.id, type: 'CONSULTATION', startsAt: d(0, 14), endsAt: d(0, 14, 45), room: 'Cabinet 1', staffId: nurse.id },
+    { clinicId: clinic.id, dossierId: d1.id, type: 'ECHO', startsAt: at(0, 8), endsAt: at(0, 8, 20), room: 'Box écho 1', staffId: md.id, status: 'TERMINE' },
+    { clinicId: clinic.id, dossierId: d3.id, type: 'CONSULTATION', startsAt: at(0, 10), endsAt: at(0, 10, 30), room: 'Cabinet 2', staffId: md.id },
+    { clinicId: clinic.id, dossierId: d2.id, type: 'TRANSFERT', startsAt: at(0, 11), endsAt: at(0, 11, 30), room: 'Salle de transfert', staffId: md.id },
+    { clinicId: clinic.id, dossierId: d4.id, type: 'CONSULTATION', startsAt: at(0, 14), endsAt: at(0, 14, 45), room: 'Cabinet 1', staffId: nurse.id },
+    { clinicId: clinic.id, type: 'STAFF', startsAt: at(0, 16), endsAt: at(0, 17), room: 'Salle de réunion', note: 'Staff pluridisciplinaire' },
+    { clinicId: clinic.id, dossierId: d1.id, type: 'PONCTION', startsAt: at(2, 9), endsAt: at(2, 9, 45), room: 'Bloc 1', staffId: md.id },
   ] });
 
+  // Grille tarifaire — montants d'EXEMPLE, à remplacer par les tarifs réels de la clinique
+  await prisma.tariff.createMany({ data: [
+    { code: 'CS1', label: 'Première consultation', category: 'Consultations', price: 3500 },
+    { code: 'CS2', label: 'Consultation de suivi', category: 'Consultations', price: 2500 },
+    { code: 'ECH', label: 'Échographie de monitoring', category: 'Imagerie', price: 2500 },
+    { code: 'MON', label: 'Forfait monitoring de stimulation', category: 'Stimulation', price: 25000 },
+    { code: 'PON', label: 'Ponction ovocytaire + anesthésie', category: 'Bloc', price: 85000 },
+    { code: 'ICSI', label: 'ICSI + culture embryonnaire', category: 'Laboratoire', price: 120000 },
+    { code: 'FIV', label: 'FIV classique + culture', category: 'Laboratoire', price: 95000 },
+    { code: 'TRF', label: 'Transfert embryonnaire', category: 'Bloc', price: 30000 },
+    { code: 'TEC', label: 'Décongélation + transfert (TEC)', category: 'Laboratoire', price: 45000 },
+    { code: 'IIU', label: 'Insémination intra-utérine', category: 'Bloc', price: 20000 },
+    { code: 'CRY', label: 'Vitrification (par paillette)', category: 'Laboratoire', price: 15000 },
+    { code: 'CNS', label: 'Conservation annuelle', category: 'Laboratoire', price: 12000 },
+    { code: 'BHCG', label: 'Dosage β-hCG', category: 'Biologie', price: 1500 },
+  ].map((t) => ({ ...t, clinicId: clinic.id, currency: 'HTG' as const })) });
+
   // Facture en gourdes, payée en partie par MonCash
-  const inv = await prisma.invoice.create({ data: { clinicId: clinic.id, dossierId: d1.id, currency: 'HTG', status: 'PARTIELLE', number: `FAC-${String(new Date().getFullYear()).slice(2)}-00001`, issuedAt: d(-9), lines: { create: [{ label: 'Forfait monitoring de stimulation', unitPrice: 25000 }, { label: 'Ponction ovocytaire + anesthésie', unitPrice: 85000 }, { label: 'ICSI + culture', unitPrice: 120000 }] } } });
-  await prisma.payment.create({ data: { invoiceId: inv.id, amount: 100000, method: 'MOBILE_MONEY', provider: 'MonCash', reference: 'MC-DEMO-0001' } });
+  const inv = await prisma.invoice.create({ data: { clinicId: clinic.id, dossierId: d1.id, currency: 'HTG', status: 'PARTIELLE', number: `FAC-${String(new Date().getFullYear()).slice(2)}-00001`, issuedAt: d(-9), lines: { create: [{ code: 'MON', label: 'Forfait monitoring de stimulation', unitPrice: 25000 }, { code: 'PON', label: 'Ponction ovocytaire + anesthésie', unitPrice: 85000 }, { code: 'ICSI', label: 'ICSI + culture embryonnaire', unitPrice: 120000 }] } } });
+  await prisma.payment.create({ data: { invoiceId: inv.id, amount: 100000, method: 'MOBILE_MONEY', provider: 'MonCash', reference: 'MC-DEMO-0001', paidAt: at(0, 9, 15) } });
   await prisma.counter.create({ data: { clinicId: clinic.id, key: `FAC-${String(new Date().getFullYear()).slice(2)}`, value: 1 } });
 
   await prisma.witnessEvent.create({ data: { clinicId: clinic.id, step: 'Recueil ovocytaire → boîte', expected: ['PAT-' + d2.number, 'BOITE-01'], scanned: ['PAT-' + d2.number, 'BOITE-01'], ok: true, operatorId: emb.id, witnessId: md.id } });

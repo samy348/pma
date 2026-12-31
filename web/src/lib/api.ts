@@ -82,3 +82,35 @@ export interface ApiConsultation {
   exam?: string | null; conclusion?: string | null; plan?: string | null; nextVisitAt?: string | null; status: 'BROUILLON' | 'SIGNEE'; signedAt?: string | null; amendsId?: string | null;
   author: { id: string; name: string; role: ApiRole }; patient: { id: string; firstName: string; lastName: string };
 }
+
+// ───────── Agenda, facturation, tableau de bord ─────────
+export type ActType = 'CONSULTATION' | 'ECHO' | 'PONCTION' | 'TRANSFERT' | 'IIU' | 'STAFF' | 'AUTRE';
+export type ApptStatus = 'PREVU' | 'EN_COURS' | 'TERMINE' | 'ANNULE' | 'ABSENT';
+export interface ApiAppointment {
+  id: string; type: ActType; startsAt: string; endsAt: string; room: string; status: ApptStatus; note?: string | null;
+  dossier?: { id: string; number: string; woman: { firstName: string; lastName: string }; partner?: { firstName: string } | null } | null;
+  staff?: { id: string; name: string } | null;
+}
+export interface ApiUser { id: string; name: string; email: string; role: ApiRole; active: boolean }
+export type Currency = 'HTG' | 'USD';
+export type PayMethod = 'ESPECES' | 'MOBILE_MONEY' | 'CARTE' | 'VIREMENT' | 'CHEQUE' | 'ASSURANCE';
+export interface ApiTariff { id: string; code: string; label: string; category: string; price: string; currency: Currency; active: boolean }
+export interface ApiInvoice {
+  id: string; number?: string | null; currency: Currency; status: 'BROUILLON' | 'EMISE' | 'PARTIELLE' | 'PAYEE' | 'ANNULEE';
+  issuedAt?: string | null; createdAt: string; cancelReason?: string | null;
+  lines: { id: string; code?: string | null; label: string; qty: number; unitPrice: string }[];
+  payments: { id: string; amount: string; method: PayMethod; provider?: string | null; reference?: string | null; paidAt: string }[];
+  dossier: { id: string; number: string; woman: { firstName: string; lastName: string }; partner?: { firstName: string; lastName: string } | null };
+  total: number; paid: number; balance: number;
+}
+export interface ApiCashSummary {
+  day: string; count: number; unpaidInvoices: number; totals: Record<string, Record<string, number>>;
+  payments: { id: string; paidAt: string; amount: number; method: PayMethod; provider?: string | null; reference?: string | null; currency: Currency; invoice: string | null; patient: string }[];
+}
+export interface ApiDashboard {
+  day: string; cyclesByStage: Partial<Record<ApiStage, number>>; activeCycles: number; today: Partial<Record<ActType, number>>;
+  consentsDue: number; witnessDiscordancesToday: number; hcgWaiting: number;
+  tankAlerts: { code: string; name: string; ln2Pct: number | null }[];
+  stimulations: { cycleId: string; dossierId: string; patient: string; technique: string; day: number | null; e2: number | null; follicles17: number }[];
+  revenueToday: Record<string, number> | null; unpaidInvoices: number | null;
+}

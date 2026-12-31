@@ -37,7 +37,7 @@ const nav: { section: string; items: NavItem[] }[] = [
     { to: '/admin/consentements', label: 'Consentements & devenir', icon: <FileSignature size={16} />, badge: 2, tone: 'warn', roles: ['md', 'emb', 'nurse', 'desk', 'dir'] },
     { to: '/admin/vigilance', label: 'AMP-vigilance', icon: <ShieldAlert size={16} />, roles: ['md', 'emb', 'dir'] },
     { to: '/admin/registre', label: 'Registre & qualité ABM', icon: <BarChart3 size={16} />, roles: ['md', 'emb', 'dir'] },
-    { to: '/admin/facturation', label: 'Facturation & ALD 31', icon: <Receipt size={16} />, roles: ['desk', 'dir', 'md'] },
+    { to: '/admin/facturation', label: 'Facturation', icon: <Receipt size={16} />, roles: ['desk', 'dir', 'md'] },
     { to: '/portail', label: 'Aperçu portail patient', icon: <Smartphone size={16} /> },
   ] },
 ];
@@ -62,7 +62,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 className={({ isActive }) => cx('flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition',
                   isActive ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/50 dark:text-brand-200' : 'text-muted hover:bg-sunken hover:text-ink')}>
                 {it.icon}<span className="flex-1 truncate">{it.label}</span>
-                {it.badge !== undefined && (
+                {DEMO && it.badge !== undefined && (
                   <span className={cx('num rounded px-1.5 text-[10px] font-semibold',
                     it.tone === 'bad' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300' : it.tone === 'warn' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300' : 'bg-sunken text-muted')}>{it.badge}</span>
                 )}
@@ -196,7 +196,7 @@ function Toasts() {
 }
 
 /** Écrans déjà reliés à l'API. */
-const CONNECTED = ['/patients', '/stimulation'];
+const CONNECTED = ['/patients', '/stimulation', '/agenda', '/admin/facturation'];
 
 export default function Layout() {
   const { dark, setDark, requestWitness } = useApp();
@@ -240,9 +240,9 @@ export default function Layout() {
           </div>
         </header>
         <main id="main" className="flex-1 overflow-y-auto">
-          {!DEMO && !CONNECTED.some((p) => loc.pathname.startsWith(p)) && (
+          {!DEMO && loc.pathname !== '/' && !CONNECTED.some((p) => loc.pathname.startsWith(p)) && (
             <div role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-              Module en démonstration : il affiche des données fictives et n'est pas encore relié à la base. Modules reliés : Patients & dossiers, Consultations, Monitoring.
+              Module en démonstration : il affiche des données fictives et n'est pas encore relié à la base. Modules reliés : tableau de bord, agenda, patients & dossiers, consultations, monitoring, facturation.
             </div>
           )}
           <div className="mx-auto max-w-[1440px] px-4 py-5 md:px-6"><Outlet /></div>

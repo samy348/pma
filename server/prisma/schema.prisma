@@ -36,6 +36,7 @@ model Clinic {
   invoices     Invoice[]
   audit        AuditLog[]
   counters     Counter[]
+  tariffs      Tariff[]
 }
 
 enum Role {
@@ -529,6 +530,21 @@ enum PaymentMethod {
   ASSURANCE
 }
 
+/// Grille tarifaire propre à chaque clinique.
+model Tariff {
+  id       String   @id @default(cuid())
+  clinicId String
+  clinic   Clinic   @relation(fields: [clinicId], references: [id])
+  code     String
+  label    String
+  category String   @default("Autre")
+  price    Decimal  @db.Decimal(12, 2)
+  currency Currency
+  active   Boolean  @default(true)
+
+  @@unique([clinicId, code])
+}
+
 model Invoice {
   id        String        @id @default(cuid())
   clinicId  String
@@ -539,6 +555,8 @@ model Invoice {
   currency  Currency
   status    InvoiceStatus @default(BROUILLON)
   issuedAt  DateTime?
+  cancelledAt  DateTime?
+  cancelReason String?
   createdAt DateTime      @default(now())
   lines     InvoiceLine[]
   payments  Payment[]
