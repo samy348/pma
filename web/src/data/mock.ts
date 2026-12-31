@@ -24,7 +24,9 @@ export interface Follicle { day: number; date: string; right: number[]; left: nu
 
 export type Project = 'couple' | 'couple-femmes' | 'solo';
 export interface Couple {
-  id: string; // IPP
+  id: string; // IPP (démo) ou identifiant API
+  /** Numéro de dossier affiché (mode connecté) */
+  number?: string;
   project?: Project;
   woman: Person; partner?: Person;
   technique: Technique; protocol: string; stage: Stage; attempt: number;

@@ -7,15 +7,15 @@ import { Badge, Button, Card, Field, Metric, Modal, Tabs, inputCls, cx, type Ton
 // Mêmes règles que l'API (server/src/routes/consultations.ts) :
 // brouillon modifiable par son auteur · signature figée (conclusion obligatoire) · correction par avenant.
 
-type CType = 'PREMIERE' | 'SUIVI' | 'ANNONCE' | 'PRE_ANESTHESIE' | 'PSYCHOLOGUE' | 'TELECONSULTATION' | 'AUTRE';
+export type CType = 'PREMIERE' | 'SUIVI' | 'ANNONCE' | 'PRE_ANESTHESIE' | 'PSYCHOLOGUE' | 'TELECONSULTATION' | 'AUTRE';
 const TYPES: Record<CType, { label: string; tone: Tone }> = {
   PREMIERE: { label: '1ʳᵉ consultation', tone: 'brand' }, SUIVI: { label: 'Suivi', tone: 'neutral' }, ANNONCE: { label: 'Annonce', tone: 'violet' },
   PRE_ANESTHESIE: { label: 'Pré-anesthésie', tone: 'warn' }, PSYCHOLOGUE: { label: 'Psychologue', tone: 'info' }, TELECONSULTATION: { label: 'Téléconsultation', tone: 'info' }, AUTRE: { label: 'Autre', tone: 'neutral' },
 };
 
-interface Vitals { poidsKg?: number; tailleCm?: number; taSys?: number; taDia?: number; pouls?: number; tempC?: number }
-interface Consult {
-  id: string; personId: 'woman' | 'partner'; type: CType; at: string; author: string; motif: string; history?: string; vitals?: Vitals;
+export interface Vitals { poidsKg?: number; tailleCm?: number; taSys?: number; taDia?: number; pouls?: number; tempC?: number }
+export interface Consult {
+  id: string; personId: 'woman' | 'partner'; type: CType; at: string; author: string; authorId?: string; motif: string; history?: string; vitals?: Vitals;
   exam?: string; conclusion?: string; plan?: string; nextVisit?: string; status: 'BROUILLON' | 'SIGNEE'; signedAt?: string; amendsId?: string;
 }
 
@@ -32,25 +32,51 @@ function seed(c: Couple, author: string): Consult[] {
   return list;
 }
 
+/** Version démo : données locales. */
 export default function ConsultationsTab({ c }: { c: Couple }) {
   const { user, toast } = useApp();
   const [items, setItems] = useState<Consult[]>(() => seed(c, user.name));
+  return (
+    <ConsultationsView couple={c} items={items} currentAuthor={user.name}
+      onSave={async (x) => { setItems((xs) => (xs.some((y) => y.id === x.id) ? xs.map((y) => (y.id === x.id ? x : y)) : [x, ...xs])); toast('Brouillon enregistré'); return x; }}
+      onSign={async (x) => { setItems((xs) => xs.map((y) => (y.id === x.id ? { ...y, status: 'SIGNEE', signedAt: new Date().toISOString() } : y))); }}
+      onAmend={async (orig, text) => { const a: Consult = { id: `n${Date.now()}`, personId: orig.personId, type: orig.type, at: new Date().toISOString(), author: user.name, motif: `Avenant : ${text.slice(0, 80)}`, conclusion: text, amendsId: orig.id, status: 'BROUILLON' }; setItems((xs) => [a, ...xs]); return a; }} />
+  );
+}
+
+interface ViewProps {
+  couple: Couple; items: Consult[]; currentAuthor: string; currentAuthorId?: string; loading?: boolean;
+  onSave: (c: Consult, isNew: boolean) => Promise<Consult>;
+  onSign: (c: Consult) => Promise<void>;
+  onAmend: (orig: Consult, text: string) => Promise<Consult>;
+}
+
+/** Affichage commun (démo et API). Règles : brouillon modifiable par son auteur, signature figée, avenant. */
+export function ConsultationsView({ couple: c, items, currentAuthor, currentAuthorId, loading, onSave, onSign, onAmend }: ViewProps) {
+  const { toast } = useApp();
   const [who, setWho] = useState<'all' | 'woman' | 'partner'>('all');
-  const [selId, setSelId] = useState<string>('c1');
+  const [selId, setSelId] = useState<string | undefined>();
   const [editing, setEditing] = useState<Consult | null>(null);
   const [amending, setAmending] = useState<Consult | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const people = { woman: `${c.woman.first} ${c.woman.last}`, partner: c.partner ? `${c.partner.first} ${c.partner.last}` : '' };
   const list = useMemo(() => items.filter((x) => who === 'all' || x.personId === who).sort((a, b) => b.at.localeCompare(a.at)), [items, who]);
   const sel = items.find((x) => x.id === selId) ?? list[0];
+  const mine = (x: Consult) => (currentAuthorId ? x.authorId === currentAuthorId : x.author === currentAuthor);
+  const run = async <T,>(fn: () => Promise<T>) => { setBusy(true); try { return await fn(); } catch (e) { toast((e as Error).message, 'bad'); return undefined; } finally { setBusy(false); } };
 
-  const save = (x: Consult) => { setItems((xs) => (xs.some((y) => y.id === x.id) ? xs.map((y) => (y.id === x.id ? x : y)) : [x, ...xs])); setSelId(x.id); setEditing(null); toast('Brouillon enregistré'); };
-  const sign = (x: Consult) => {
-    if (!x.conclusion?.trim()) { toast('Une conclusion est requise avant signature', 'bad'); return; }
-    setItems((xs) => xs.map((y) => (y.id === x.id ? { ...y, status: 'SIGNEE', signedAt: new Date().toISOString() } : y)));
-    toast('Consultation signée · elle ne peut plus être modifiée');
+  const save = async (x: Consult) => {
+    const isNew = !items.some((y) => y.id === x.id);
+    const saved = await run(() => onSave(x, isNew));
+    if (saved) { setSelId(saved.id); setEditing(null); }
   };
-  const blank = (): Consult => ({ id: `n${Date.now()}`, personId: 'woman', type: 'SUIVI', at: new Date().toISOString(), author: user.name, motif: '', status: 'BROUILLON' });
+  const sign = async (x: Consult) => {
+    if (!x.conclusion?.trim()) { toast('Une conclusion est requise avant signature', 'bad'); return; }
+    const ok = await run(async () => { await onSign(x); return true; });
+    if (ok) toast('Consultation signée · elle ne peut plus être modifiée');
+  };
+  const blank = (): Consult => ({ id: `n${Date.now()}`, personId: 'woman', type: 'SUIVI', at: new Date().toISOString(), author: currentAuthor, authorId: currentAuthorId, motif: '', status: 'BROUILLON' });
 
   return (
     <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
@@ -72,7 +98,8 @@ export default function ConsultationsTab({ c }: { c: Couple }) {
               </button>
             </li>
           ))}
-          {list.length === 0 && <li className="p-6 text-center text-xs text-muted">Aucune consultation</li>}
+          {loading && <li className="p-6 text-center text-xs text-muted">Chargement…</li>}
+          {!loading && list.length === 0 && <li className="p-6 text-center text-xs text-muted">Aucune consultation. Cliquez sur « Nouvelle » pour en créer une.</li>}
         </ol>
       </Card>
 
@@ -80,9 +107,9 @@ export default function ConsultationsTab({ c }: { c: Couple }) {
         <Card
           title={<span className="flex flex-wrap items-center gap-2">{sel.type === 'TELECONSULTATION' ? <Video size={15} /> : <Stethoscope size={15} />}{TYPES[sel.type].label} · {people[sel.personId]}</span>}
           subtitle={`${fmtDate(sel.at)} · ${sel.author}${sel.signedAt && sel.status === 'SIGNEE' ? ` · signée le ${fmtDate(sel.signedAt)}` : ''}`}
-          actions={sel.status === 'BROUILLON' ? (
-            <><Button size="sm" icon={<PenLine size={13} />} onClick={() => setEditing(sel)}>Modifier</Button><Button size="sm" variant="primary" icon={<FileSignature size={13} />} onClick={() => sign(sel)}>Signer</Button></>
-          ) : (
+          actions={sel.status === 'BROUILLON' ? (mine(sel) ? (
+            <><Button size="sm" disabled={busy} icon={<PenLine size={13} />} onClick={() => setEditing(sel)}>Modifier</Button><Button size="sm" variant="primary" disabled={busy} icon={<FileSignature size={13} />} onClick={() => sign(sel)}>Signer</Button></>
+          ) : <Badge tone="warn">Brouillon de {sel.author}</Badge>) : (
             <Button size="sm" icon={<History size={13} />} onClick={() => setAmending(sel)}>Rédiger un avenant</Button>
           )}>
           {sel.amendsId && <p className="mb-3 rounded-md bg-violet-50 p-2 text-xs text-violet-900 dark:bg-violet-950/30 dark:text-violet-200">Avenant à la consultation du {fmtDate(items.find((y) => y.id === sel.amendsId)?.at ?? sel.at)}.</p>}
@@ -106,13 +133,13 @@ export default function ConsultationsTab({ c }: { c: Couple }) {
         </Card>
       ) : <Card><p className="py-10 text-center text-muted">Sélectionnez une consultation.</p></Card>}
 
-      {editing && <Editor initial={editing} couple={c} onClose={() => setEditing(null)} onSave={save} />}
+      {editing && <Editor initial={editing} couple={c} busy={busy} onClose={() => setEditing(null)} onSave={save} />}
       <Modal open={!!amending} onClose={() => setAmending(null)} title="Avenant à une consultation signée"
         footer={<><Button variant="ghost" onClick={() => setAmending(null)}>Annuler</Button><Button variant="primary" onClick={() => {
           const f = document.getElementById('amend-text') as HTMLTextAreaElement;
           if (!amending || !f.value.trim()) return;
-          const a: Consult = { ...blank(), personId: amending.personId, type: amending.type, motif: `Avenant : ${f.value.slice(0, 80)}`, conclusion: f.value, amendsId: amending.id };
-          setItems((xs) => [a, ...xs]); setSelId(a.id); setAmending(null); toast('Avenant créé en brouillon · à signer');
+          const orig = amending;
+          void run(() => onAmend(orig, f.value)).then((a) => { if (a) { setSelId(a.id); setAmending(null); toast('Avenant créé en brouillon · à signer'); } });
         }}>Créer l'avenant</Button></>}>
         <Field label="Correction ou complément"><textarea id="amend-text" className={cx(inputCls, 'h-28 py-2')} placeholder="ex. Erreur de saisie : dose FSH 175 UI et non 200 UI." /></Field>
       </Modal>
@@ -124,7 +151,7 @@ const Section = ({ label, children }: { label: string; children: React.ReactNode
   <div className="mb-4"><div className="label mb-1">{label}</div><div className="whitespace-pre-line text-[13px] leading-relaxed">{children}</div></div>
 );
 
-function Editor({ initial, couple, onClose, onSave }: { initial: Consult; couple: Couple; onClose: () => void; onSave: (c: Consult) => void }) {
+function Editor({ initial, couple, busy, onClose, onSave }: { initial: Consult; couple: Couple; busy?: boolean; onClose: () => void; onSave: (c: Consult) => void }) {
   const [f, setF] = useState<Consult>(initial);
   const set = <K extends keyof Consult>(k: K, v: Consult[K]) => setF({ ...f, [k]: v });
   const setV = (k: keyof Vitals, v: string) => setF({ ...f, vitals: { ...f.vitals, [k]: v === '' ? undefined : Number(v) } });
@@ -133,11 +160,11 @@ function Editor({ initial, couple, onClose, onSave }: { initial: Consult; couple
   );
   return (
     <Modal open onClose={onClose} title={initial.motif ? 'Modifier la consultation' : 'Nouvelle consultation'} width="max-w-3xl"
-      footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" disabled={f.motif.trim().length < 2} onClick={() => onSave(f)}>Enregistrer le brouillon</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" disabled={busy || f.motif.trim().length < 2} onClick={() => onSave(f)}>{busy ? 'Enregistrement…' : 'Enregistrer le brouillon'}</Button></>}>
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Personne vue">
-            <select id="c-person" className={inputCls} value={f.personId} onChange={(e) => set('personId', e.target.value as Consult['personId'])}>
+            <select id="c-person" className={inputCls} disabled={!initial.id.startsWith('n') || !!initial.motif} value={f.personId} onChange={(e) => set('personId', e.target.value as Consult['personId'])}>
               <option value="woman">{couple.woman.first} {couple.woman.last}</option>
               {couple.partner && <option value="partner">{couple.partner.first} {couple.partner.last}</option>}
             </select>

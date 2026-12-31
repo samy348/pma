@@ -7,7 +7,8 @@ web/      interface React + TypeScript + Tailwind (20 écrans, données de démo
 server/   API Node.js + Fastify + Prisma + PostgreSQL
 ```
 
-> L'interface fonctionne encore sur ses données de démonstration. Prochaine étape : la brancher sur l'API.
+**Modules reliés à l'API** : connexion, patients & dossiers (création comprise), consultations (brouillon, signature, avenant), démarrage de cycle, monitoring de stimulation et déclenchement.
+Les autres écrans affichent encore des données de démonstration, avec un bandeau qui le signale.
 
 ## Démarrage en local
 
@@ -25,8 +26,11 @@ npm run dev                 # API sur http://localhost:3000, documentation sur /
 ```bash
 cd web
 npm install
-npm run dev                 # interface sur http://localhost:5173
+npm run dev                 # interface sur http://localhost:5173 (redirige /api vers le port 3000)
 ```
+
+Pour un serveur d'API sur une autre adresse : `VITE_API_URL=https://api.exemple.ht/api/v1 npm run build`.
+`npm run build:single` produit une version de démonstration autonome (un seul fichier HTML, sans serveur).
 
 Comptes de démo (mot de passe `Demo-Artis-2026`) : `admin@demo.ht`, `medecin@demo.ht`, `embryo@demo.ht`, `coord@demo.ht`, `accueil@demo.ht`, `direction@demo.ht`.
 
@@ -70,7 +74,7 @@ docker compose up -d          # PostgreSQL + API ; migrations appliquées au dé
 
 ## Feuille de route
 
-1. **Brancher l'interface sur l'API** : connexion, dossiers, consultations, monitoring, labo, facturation.
+1. **Relier les modules restants** : agenda, ponction et transfert, β-hCG, laboratoire, cryobanque, témoin, consentements, facturation, tableau de bord.
 2. **Mode hors ligne** : file d'attente locale et synchronisation. Indispensable avec les coupures de courant et d'Internet ; à concevoir tôt.
 3. **Langues** : français et créole haïtien (interface et portail patient), anglais pour l'export.
 4. **Portail patient et notifications** : SMS / WhatsApp pour les rappels d'injection et de rendez-vous.

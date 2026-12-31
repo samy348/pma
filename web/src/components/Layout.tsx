@@ -6,6 +6,8 @@ import {
   Smartphone, Search, Bell, Plus, Moon, Sun, Menu, X, CheckCircle2, AlertOctagon, Info, LogOut, Lock,
 } from 'lucide-react';
 import { useApp, ROLES, type Role } from '../lib/store';
+import { useAuth } from '../lib/auth';
+import { DEMO } from '../lib/api';
 import { coupleName, straws, tanks } from '../data/mock';
 import { Avatar, Badge, Button, Modal, cx } from './ui';
 
@@ -42,13 +44,14 @@ const nav: { section: string; items: NavItem[] }[] = [
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { user, role, setRole } = useApp();
+  const { logout, me } = useAuth();
   const navigate = useNavigate();
   const groups = nav.map((g) => ({ ...g, items: g.items.filter((i) => !i.roles || i.roles.includes(role)) })).filter((g) => g.items.length);
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2.5 px-4 py-4">
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 font-bold text-white">A</div>
-        <div className="leading-tight"><div className="font-bold">ARTIS PMA</div><div className="text-[11px] text-muted">Centre AMP · Lyon Confluence</div></div>
+        <div className="leading-tight"><div className="font-bold">ARTIS PMA</div><div className="truncate text-[11px] text-muted">{me?.clinic.name ?? 'Centre de PMA · démonstration'}</div></div>
       </div>
       <nav className="flex-1 overflow-y-auto px-2 pb-4" aria-label="Navigation principale">
         {groups.map((g) => (
@@ -69,20 +72,22 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
       <div className="mx-3 mb-3 rounded-lg bg-brand-700 p-3 text-xs text-white">
-        <div className="flex items-center gap-1.5 font-semibold"><Lock size={13} />Hébergement HDS · RGPD</div>
+        <div className="flex items-center gap-1.5 font-semibold"><Lock size={13} />Données de santé protégées</div>
         <p className="mt-1 text-white/80">Traçabilité complète des gamètes et embryons · journal d'audit actif.</p>
       </div>
       <div className="flex items-center gap-2.5 border-t border-line px-4 py-3">
         <Avatar name={user.name.replace(/^(Dr|Pr) /, '')} tone="coral" />
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate font-semibold">{user.name}</div>
-          <label className="sr-only" htmlFor="role">Rôle</label>
-          <select id="role" value={role} onChange={(e) => { setRole(e.target.value as Role); navigate('/'); onNavigate?.(); }}
-            className="w-full cursor-pointer truncate bg-transparent text-[11px] text-muted outline-none" title="Changer de rôle (démo)">
-            {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label} · {r.title}</option>)}
-          </select>
+          {DEMO ? (<>
+            <label className="sr-only" htmlFor="role">Rôle</label>
+            <select id="role" value={role} onChange={(e) => { setRole(e.target.value as Role); navigate('/'); onNavigate?.(); }}
+              className="w-full cursor-pointer truncate bg-transparent text-[11px] text-muted outline-none" title="Changer de rôle (démo)">
+              {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label} · {r.title}</option>)}
+            </select>
+          </>) : <div className="truncate text-[11px] text-muted">{user.title}</div>}
         </div>
-        <button className="rounded p-1.5 text-muted hover:bg-sunken" aria-label="Déconnexion"><LogOut size={15} /></button>
+        <button className="rounded p-1.5 text-muted hover:bg-sunken" aria-label="Déconnexion" title="Déconnexion" onClick={() => { logout(); navigate('/connexion'); }}><LogOut size={15} /></button>
       </div>
     </div>
   );
@@ -98,7 +103,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
     const pages = nav.flatMap((g) => g.items).map((i) => ({ kind: 'Écran', label: i.label, sub: g(i.to), to: i.to }));
     const pts = couples.map((c) => ({ kind: 'Dossier', label: coupleName(c), sub: `${c.id} · ${c.technique} · ${c.protocol}`, to: `/patients/${c.id}` }));
     const st = straws.map((p) => ({ kind: 'Paillette', label: p.code, sub: `${p.detail} · ${tanks.find((t) => t.id === p.tank)?.name} ${p.canister}/${p.cane}`, to: '/labo/cryobanque' }));
-    const all = [...pts, ...pages, ...st];
+    const all = DEMO ? [...pts, ...pages, ...st] : pages;
     return s ? all.filter((r) => `${r.label} ${r.sub}`.toLowerCase().includes(s)).slice(0, 10) : all.slice(0, 8);
     function g(to: string) { return to; }
   }, [q, couples]);
@@ -109,7 +114,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
     <Modal open={open} onClose={onClose} title="Recherche rapide" width="max-w-xl">
       <div className="flex items-center gap-2 rounded-md border border-line px-3">
         <Search size={15} className="text-muted" />
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Couple, n° de dossier, paillette, écran…"
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={DEMO ? 'Couple, n° de dossier, paillette, écran…' : 'Aller à un écran…'}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(i + 1, results.length - 1)); }
             if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
@@ -190,6 +195,9 @@ function Toasts() {
   );
 }
 
+/** Écrans déjà reliés à l'API. */
+const CONNECTED = ['/patients', '/stimulation'];
+
 export default function Layout() {
   const { dark, setDark, requestWitness } = useApp();
   const [palette, setPalette] = useState(false);
@@ -232,10 +240,15 @@ export default function Layout() {
           </div>
         </header>
         <main id="main" className="flex-1 overflow-y-auto">
+          {!DEMO && !CONNECTED.some((p) => loc.pathname.startsWith(p)) && (
+            <div role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+              Module en démonstration : il affiche des données fictives et n'est pas encore relié à la base. Modules reliés : Patients & dossiers, Consultations, Monitoring.
+            </div>
+          )}
           <div className="mx-auto max-w-[1440px] px-4 py-5 md:px-6"><Outlet /></div>
           <footer className="mx-auto flex max-w-[1440px] flex-wrap justify-between gap-2 px-6 pb-6 text-[11px] text-muted">
-            <span>ARTIS PMA v5.0 · Interopérable HL7 / FHIR · DMP · connecteurs time-lapse</span>
-            <span>Données de santé hébergées HDS · Données de démonstration fictives</span>
+            <span>ARTIS PMA · {DEMO ? 'version de démonstration' : 'connecté au serveur'}</span>
+            <span>{DEMO ? 'Données fictives' : 'Accès journalisés · session de 8 h'}</span>
           </footer>
         </main>
       </div>

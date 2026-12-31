@@ -27,7 +27,7 @@ export function PatientBanner({ c, compact, right }: { c: Couple; compact?: bool
             {c.woman.first} {c.woman.last.toUpperCase()} <span className="font-normal text-muted">· {c.woman.age} ans</span>
           </Link>
           <div className="text-xs text-muted">
-            {c.partner ? <>{partnerLabel(c)} : {c.partner.first} {c.partner.last} ({c.partner.age} ans)</> : projectLabel(c)} · <span className="num">{c.id}</span>
+            {c.partner ? <>{partnerLabel(c)} : {c.partner.first} {c.partner.last} ({c.partner.age} ans)</> : projectLabel(c)} · <span className="num">{c.number ?? c.id}</span>
           </div>
         </div>
       </div>
@@ -83,7 +83,7 @@ export function CoupleCell({ c }: { c: Couple }) {
   return (
     <Link to={`/patients/${c.id}`} className="flex items-center gap-2.5 hover:underline">
       <Avatar name={`${c.woman.first} ${c.woman.last}`} size={30} tone="coral" />
-      <span className="leading-tight"><span className="block font-semibold">{coupleName(c)}</span><span className="num text-[11px] text-muted">{c.woman.age} ans · {c.id}</span></span>
+      <span className="leading-tight"><span className="block font-semibold">{coupleName(c)}</span><span className="num text-[11px] text-muted">{c.woman.age} ans · {c.number ?? c.id}</span></span>
     </Link>
   );
 }
