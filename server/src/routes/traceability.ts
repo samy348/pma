@@ -26,7 +26,7 @@ const effective = (c: Pick<Consent, 'status' | 'dueAt'>) =>
   c.status !== 'SIGNE' && c.status !== 'REFUSE' && c.dueAt && c.dueAt.getTime() < Date.now() ? 'ECHU' : c.status;
 
 /** Contrôle témoin valide pour un code donné : concordant, authentifié, récent, même clinique. */
-async function requireWitness(clinicId: string, witnessEventId: string | undefined, code: string) {
+export async function requireWitness(clinicId: string, witnessEventId: string | undefined, code: string) {
   if (!witnessEventId) throw badRequest('Double contrôle (témoin) requis');
   const w = await prisma.witnessEvent.findFirst({ where: { id: witnessEventId, clinicId } });
   if (!w || !w.ok || !w.witnessVerified || !w.scanned.includes(code) || Date.now() - w.at.getTime() > WITNESS_MAX_AGE_MS) {

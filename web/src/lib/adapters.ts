@@ -9,13 +9,15 @@ export const stageFromApi: Record<ApiStage, Stage> = {
 const projectFromApi: Record<ApiProject, Project | undefined> = { COUPLE: 'couple', COUPLE_FEMMES: 'couple-femmes', FEMME_SEULE: 'solo', PRESERVATION: undefined };
 const techFromApi = (t?: string): Technique => (t === 'FIV_DO' ? 'FIV-DO' : t === 'PRESERVATION' ? 'Préservation' : ((t as Technique) ?? 'FIV'));
 
-const ageOf = (iso: string) => {
+const ageOf = (iso?: string) => {
+  if (!iso) return 0;
   const b = new Date(iso), n = new Date();
+  if (Number.isNaN(b.getTime())) return 0;
   let a = n.getFullYear() - b.getFullYear();
   if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--;
   return a;
 };
-const frDate = (iso: string) => new Date(iso).toLocaleDateString('fr-FR');
+const frDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('fr-FR') : '—');
 const dm = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
 
 export function scanToFollicle(s: ApiScan): Follicle {

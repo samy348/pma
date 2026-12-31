@@ -27,7 +27,7 @@ export function PatientBanner({ c, compact, right }: { c: Couple; compact?: bool
             {c.woman.first} {c.woman.last.toUpperCase()} <span className="font-normal text-muted">· {c.woman.age} ans</span>
           </Link>
           <div className="text-xs text-muted">
-            {c.partner ? <>{partnerLabel(c)} : {c.partner.first} {c.partner.last} ({c.partner.age} ans)</> : projectLabel(c)} · <span className="num">{c.number ?? c.id}</span>
+            {c.partner ? <>{partnerLabel(c)} : {c.partner.first} {c.partner.last}{c.partner.age ? ` (${c.partner.age} ans)` : ''}</> : projectLabel(c)} · <span className="num">{c.number ?? c.id}</span>
           </div>
         </div>
       </div>

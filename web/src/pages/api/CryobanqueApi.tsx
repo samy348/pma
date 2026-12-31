@@ -132,13 +132,14 @@ function ReadingDialog({ tank, onClose, onDone }: { tank: ApiTank; onClose: () =
   );
 }
 
-function DepositDialog({ tanks, onClose, onDone }: { tanks: ApiTank[]; onClose: () => void; onDone: () => void }) {
+export interface DepositPreset { dossier?: ApiDossier; type?: StrawType; detail?: string; code?: string }
+export function DepositDialog({ tanks, onClose, onDone, preset }: { tanks: ApiTank[]; onClose: () => void; onDone: () => void; preset?: DepositPreset }) {
   const { toast } = useApp();
   const usable = tanks.filter((t) => t.status === 'ACTIVE' || t.status === 'QUARANTAINE');
   const [q, setQ] = useState('');
   const [results, setResults] = useState<ApiDossier[]>([]);
-  const [dossier, setDossier] = useState<ApiDossier | null>(null);
-  const [f, setF] = useState({ code: '', type: 'EMBRYON' as StrawType, detail: '', frozenAt: new Date().toISOString().slice(0, 10), tankId: usable[0]?.id ?? '', canister: '', cane: '', position: '' });
+  const [dossier, setDossier] = useState<ApiDossier | null>(preset?.dossier ?? null);
+  const [f, setF] = useState({ code: preset?.code ?? '', type: preset?.type ?? ('EMBRYON' as StrawType), detail: preset?.detail ?? '', frozenAt: new Date().toISOString().slice(0, 10), tankId: usable[0]?.id ?? '', canister: '', cane: '', position: '' });
   const [witnessing, setWitnessing] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {

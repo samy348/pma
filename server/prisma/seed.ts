@@ -76,6 +76,22 @@ async function main() {
   await prisma.consent.create({ data: { clinicId: clinic.id, dossierId: d4.id, type: 'PRISE_EN_CHARGE' } });
   await prisma.consultation.create({ data: { clinicId: clinic.id, dossierId: d4.id, patientId: w4.id, authorId: nurse.id, type: 'SUIVI', motif: 'Entretien de coordination', conclusion: '', status: 'BROUILLON' } });
 
+  // 5. Couple déclenché hier soir : ponction ce matin
+  const w5 = await p('Nathalie', 'Désir', '1989-12-03', 'F', { bloodGroup: 'A+' });
+  const m5 = await p('Pierre', 'Désir', '1987-05-21', 'M', { bloodGroup: 'O+' });
+  const d5 = await dossier({ projectType: 'COUPLE', womanId: w5.id, partnerId: m5.id, indication: 'Infertilité inexpliquée', amh: 2.8, cfa: 15, bmi: 22.4 });
+  await prisma.cycle.create({ data: { clinicId: clinic.id, dossierId: d5.id, attempt: 1, technique: 'ICSI', protocol: 'Antagoniste', stage: 'DECLENCHEMENT', startedAt: d(-11), triggerAt: at(-1, 21, 30), triggerDrug: 'hCG-r 250 µg', opuAt: at(0, 9, 30) } });
+  await prisma.consent.createMany({ data: [
+    { clinicId: clinic.id, dossierId: d5.id, type: 'PRISE_EN_CHARGE', status: 'SIGNE', signers: ['Nathalie Désir', 'Pierre Désir'], signerIds: [w5.id, m5.id], signedAt: d(-40) },
+    { clinicId: clinic.id, dossierId: d5.id, type: 'ICSI', status: 'SIGNE', signers: ['Nathalie Désir', 'Pierre Désir'], signerIds: [w5.id, m5.id], signedAt: d(-40) },
+  ] });
+
+  // 6. TEC à préparer : un blastocyste vitrifié à décongeler
+  const w6 = await p('Marlène', 'Georges', '1992-08-15', 'F', { bloodGroup: 'B+' });
+  const m6 = await p('Évens', 'Georges', '1990-03-09', 'M');
+  const d6 = await dossier({ projectType: 'COUPLE', womanId: w6.id, partnerId: m6.id, indication: 'SOPK · freeze-all antérieur', amh: 5.1, cfa: 28, bmi: 24.0 });
+  await prisma.cycle.create({ data: { clinicId: clinic.id, dossierId: d6.id, attempt: 2, technique: 'TEC', protocol: 'Cycle substitué', stage: 'BILAN', startedAt: d(-18) } });
+
   // Cryobanque
   const t1 = await prisma.tank.create({ data: { clinicId: clinic.id, code: 'C1', name: 'Cuve Alpha', model: 'MVE SC 47/11', content: 'Embryons', capacity: 480 } });
   const t2 = await prisma.tank.create({ data: { clinicId: clinic.id, code: 'C2', name: 'Cuve Bêta', model: 'MVE SC 34/18', content: 'Ovocytes & sperme', capacity: 480 } });
@@ -86,6 +102,8 @@ async function main() {
     { clinicId: clinic.id, code: 'CRY-24-0002', dossierId: d3.id, type: 'EMBRYON', detail: 'Blasto J6 3BB', frozenAt: d(-200), tankId: t1.id, canister: 'A3', cane: '02', position: 2 },
   ] });
   await prisma.consent.create({ data: { clinicId: clinic.id, dossierId: d3.id, type: 'CONSERVATION', dueAt: d(10) } });
+  await prisma.straw.create({ data: { clinicId: clinic.id, code: 'CRY-25-0310', dossierId: d6.id, type: 'EMBRYON', detail: 'Blasto J5 4AA', frozenAt: d(-150), tankId: t1.id, canister: 'A2', cane: '03', position: 1 } });
+  await prisma.consent.create({ data: { clinicId: clinic.id, dossierId: d6.id, type: 'CONSERVATION', status: 'SIGNE', decision: 'MAINTIEN_PROJET', signers: ['Marlène Georges', 'Évens Georges'], signerIds: [w6.id, m6.id], signedAt: d(-150) } });
   // Rose-Marie Dorval : 2 blastocystes vitrifiés il y a un an, relance annuelle échue
   await prisma.straw.createMany({ data: [
     { clinicId: clinic.id, code: 'CRY-25-0101', dossierId: d2.id, type: 'EMBRYON', detail: 'Blasto J5 4AB', frozenAt: d(-370), tankId: t1.id, canister: 'A1', cane: '01', position: 1 },
