@@ -123,23 +123,23 @@ async function main() {
 
   // Grille tarifaire — montants d'EXEMPLE, à remplacer par les tarifs réels de la clinique
   await prisma.tariff.createMany({ data: [
-    { code: 'CS1', label: 'Première consultation', category: 'Consultations', price: 3500 },
-    { code: 'CS2', label: 'Consultation de suivi', category: 'Consultations', price: 2500 },
-    { code: 'ECH', label: 'Échographie de monitoring', category: 'Imagerie', price: 2500 },
-    { code: 'MON', label: 'Forfait monitoring de stimulation', category: 'Stimulation', price: 25000 },
-    { code: 'PON', label: 'Ponction ovocytaire + anesthésie', category: 'Bloc', price: 85000 },
-    { code: 'ICSI', label: 'ICSI + culture embryonnaire', category: 'Laboratoire', price: 120000 },
-    { code: 'FIV', label: 'FIV classique + culture', category: 'Laboratoire', price: 95000 },
-    { code: 'TRF', label: 'Transfert embryonnaire', category: 'Bloc', price: 30000 },
-    { code: 'TEC', label: 'Décongélation + transfert (TEC)', category: 'Laboratoire', price: 45000 },
-    { code: 'IIU', label: 'Insémination intra-utérine', category: 'Bloc', price: 20000 },
-    { code: 'CRY', label: 'Vitrification (par paillette)', category: 'Laboratoire', price: 15000 },
-    { code: 'CNS', label: 'Conservation annuelle', category: 'Laboratoire', price: 12000 },
-    { code: 'BHCG', label: 'Dosage β-hCG', category: 'Biologie', price: 1500 },
+    { code: 'CS1', label: 'Première consultation', labelHt: 'Premye konsiltasyon', category: 'Consultations', price: 3500 },
+    { code: 'CS2', label: 'Consultation de suivi', labelHt: 'Konsiltasyon swivi', category: 'Consultations', price: 2500 },
+    { code: 'ECH', label: 'Échographie de monitoring', labelHt: 'Ekografi swivi', category: 'Imagerie', price: 2500 },
+    { code: 'MON', label: 'Forfait monitoring de stimulation', labelHt: 'Fòfè swivi stimilasyon', category: 'Stimulation', price: 25000 },
+    { code: 'PON', label: 'Ponction ovocytaire + anesthésie', labelHt: 'Ponksyon ovosit + anestezi', category: 'Bloc', price: 85000 },
+    { code: 'ICSI', label: 'ICSI + culture embryonnaire', labelHt: 'ICSI + kilti anbriyon', category: 'Laboratoire', price: 120000 },
+    { code: 'FIV', label: 'FIV classique + culture', labelHt: 'FIV klasik + kilti', category: 'Laboratoire', price: 95000 },
+    { code: 'TRF', label: 'Transfert embryonnaire', labelHt: 'Transfè anbriyon', category: 'Bloc', price: 30000 },
+    { code: 'TEC', label: 'Décongélation + transfert (TEC)', labelHt: 'Dekonjelasyon + transfè (TEC)', category: 'Laboratoire', price: 45000 },
+    { code: 'IIU', label: 'Insémination intra-utérine', labelHt: 'Ensiminasyon nan matris', category: 'Bloc', price: 20000 },
+    { code: 'CRY', label: 'Vitrification (par paillette)', labelHt: 'Vitrifikasyon (pa payèt)', category: 'Laboratoire', price: 15000 },
+    { code: 'CNS', label: 'Conservation annuelle', labelHt: 'Konsèvasyon chak ane', category: 'Laboratoire', price: 12000 },
+    { code: 'BHCG', label: 'Dosage β-hCG', labelHt: 'Tès β-hCG', category: 'Biologie', price: 1500 },
   ].map((t) => ({ ...t, clinicId: clinic.id, currency: 'HTG' as const })) });
 
   // Facture en gourdes, payée en partie par MonCash
-  const inv = await prisma.invoice.create({ data: { clinicId: clinic.id, dossierId: d1.id, currency: 'HTG', status: 'PARTIELLE', number: `FAC-${String(new Date().getFullYear()).slice(2)}-00001`, issuedAt: d(-9), lines: { create: [{ code: 'MON', label: 'Forfait monitoring de stimulation', unitPrice: 25000 }, { code: 'PON', label: 'Ponction ovocytaire + anesthésie', unitPrice: 85000 }, { code: 'ICSI', label: 'ICSI + culture embryonnaire', unitPrice: 120000 }] } } });
+  const inv = await prisma.invoice.create({ data: { clinicId: clinic.id, dossierId: d1.id, currency: 'HTG', status: 'PARTIELLE', number: `FAC-${String(new Date().getFullYear()).slice(2)}-00001`, issuedAt: d(-9), lines: { create: [{ code: 'MON', label: 'Forfait monitoring de stimulation', labelHt: 'Fòfè swivi stimilasyon', unitPrice: 25000 }, { code: 'PON', label: 'Ponction ovocytaire + anesthésie', labelHt: 'Ponksyon ovosit + anestezi', unitPrice: 85000 }, { code: 'ICSI', label: 'ICSI + culture embryonnaire', labelHt: 'ICSI + kilti anbriyon', unitPrice: 120000 }] } } });
   await prisma.payment.create({ data: { invoiceId: inv.id, amount: 100000, method: 'MOBILE_MONEY', provider: 'MonCash', reference: 'MC-DEMO-0001', paidAt: at(0, 9, 15) } });
   await prisma.counter.create({ data: { clinicId: clinic.id, key: `FAC-${String(new Date().getFullYear()).slice(2)}`, value: 1 } });
 

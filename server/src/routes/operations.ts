@@ -72,7 +72,7 @@ async function invoiceTotals(invoiceId: string) {
   const paid = inv.payments.reduce((a, p) => a + money(p.amount), 0);
   return { ...inv, total: round2(total), paid: round2(paid), balance: inv.status === 'ANNULEE' ? 0 : round2(total - paid) };
 }
-const lineSchema = z.object({ code: z.string().optional(), label: z.string().min(2), qty: z.number().int().min(1).default(1), unitPrice: z.number().min(0) });
+const lineSchema = z.object({ code: z.string().optional(), label: z.string().min(2), labelHt: z.string().max(200).optional(), qty: z.number().int().min(1).default(1), unitPrice: z.number().min(0) });
 
 export async function billingRoutes(app: FastifyInstance) {
   // ── Grille tarifaire ──
@@ -80,7 +80,7 @@ export async function billingRoutes(app: FastifyInstance) {
     const { all } = parse(z.object({ all: z.coerce.boolean().optional() }), req.query);
     return prisma.tariff.findMany({ where: { clinicId: req.user.clinicId, ...(all ? {} : { active: true }) }, orderBy: [{ category: 'asc' }, { label: 'asc' }] });
   });
-  const tariffBody = z.object({ code: z.string().min(1).max(20), label: z.string().min(2), category: z.string().default('Autre'), price: z.number().min(0), currency: z.enum(['HTG', 'USD']), active: z.boolean().optional() });
+  const tariffBody = z.object({ code: z.string().min(1).max(20), label: z.string().min(2), labelHt: z.string().max(200).optional(), category: z.string().default('Autre'), price: z.number().min(0), currency: z.enum(['HTG', 'USD']), active: z.boolean().optional() });
   app.post('/tariffs', guard(app, R.direction), async (req, reply) => {
     const b = parse(tariffBody, req.body);
     const t = await prisma.tariff.create({ data: { ...b, clinicId: req.user.clinicId } });

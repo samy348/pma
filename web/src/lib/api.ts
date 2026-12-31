@@ -95,7 +95,7 @@ export type ApiRole = 'ADMIN' | 'MEDECIN' | 'EMBRYOLOGISTE' | 'COORDINATRICE' | 
 export type ApiStage = 'BILAN' | 'STIMULATION' | 'DECLENCHEMENT' | 'PONCTION' | 'CULTURE' | 'TRANSFERT' | 'ATTENTE_HCG' | 'GROSSESSE' | 'CLOS';
 export type ApiProject = 'COUPLE' | 'COUPLE_FEMMES' | 'FEMME_SEULE' | 'PRESERVATION';
 
-export interface Me { id: string; name: string; email: string; role: ApiRole; clinic: { id: string; name: string; currency: 'HTG' | 'USD'; timezone: string; locale: string } }
+export interface Me { id: string; name: string; email: string; role: ApiRole; locale?: string; clinic: { id: string; name: string; currency: 'HTG' | 'USD'; timezone: string; locale: string } }
 export interface ApiPatient { id: string; firstName: string; lastName: string; birthDate: string; sex: 'F' | 'M'; bloodGroup?: string | null; phone?: string | null; idDocType?: string | null; idDocNo?: string | null; age?: number }
 export interface ApiCycle {
   id: string; dossierId: string; attempt: number; technique: string; protocol: string; stage: ApiStage; startedAt: string;
@@ -134,11 +134,11 @@ export interface ApiAppointment {
 export interface ApiUser { id: string; name: string; email: string; role: ApiRole; active: boolean }
 export type Currency = 'HTG' | 'USD';
 export type PayMethod = 'ESPECES' | 'MOBILE_MONEY' | 'CARTE' | 'VIREMENT' | 'CHEQUE' | 'ASSURANCE';
-export interface ApiTariff { id: string; code: string; label: string; category: string; price: string; currency: Currency; active: boolean }
+export interface ApiTariff { id: string; code: string; label: string; labelHt?: string | null; category: string; price: string; currency: Currency; active: boolean }
 export interface ApiInvoice {
   id: string; number?: string | null; currency: Currency; status: 'BROUILLON' | 'EMISE' | 'PARTIELLE' | 'PAYEE' | 'ANNULEE';
   issuedAt?: string | null; createdAt: string; cancelReason?: string | null;
-  lines: { id: string; code?: string | null; label: string; qty: number; unitPrice: string }[];
+  lines: { id: string; code?: string | null; label: string; labelHt?: string | null; qty: number; unitPrice: string }[];
   payments: { id: string; amount: string; method: PayMethod; provider?: string | null; reference?: string | null; paidAt: string }[];
   dossier: { id: string; number: string; woman: { firstName: string; lastName: string }; partner?: { firstName: string; lastName: string } | null };
   total: number; paid: number; balance: number;

@@ -184,3 +184,14 @@ describe('Agenda & facturation', () => {
     expect(r.body.tankAlerts.map((t: { code: string }) => t.code)).toContain('C2');
   });
 });
+
+describe('Langue de l’interface', () => {
+  it('est enregistrée sur le compte et refuse une langue inconnue', async () => {
+    const desk2 = api(await login('accueil@demo.ht'));
+    expect((await desk2.get('/auth/me')).body.locale).toBe('fr');
+    expect((await desk2.patch('/auth/me', { locale: 'ht' })).body.locale).toBe('ht');
+    expect((await desk2.get('/auth/me')).body.locale).toBe('ht');
+    expect((await desk2.patch('/auth/me', { locale: 'en' })).status).toBe(400);
+    await desk2.patch('/auth/me', { locale: 'fr' });
+  });
+});

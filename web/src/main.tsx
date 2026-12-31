@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
 import './index.css';
 import { AppProvider } from './lib/store';
+import { I18nProvider } from './i18n';
 import { AuthProvider, RequireAuth } from './lib/auth';
 import { DEMO } from './lib/api';
 import Login from './pages/Login';
@@ -32,6 +33,7 @@ const Router = import.meta.env.MODE === 'single' ? MemoryRouter : HashRouter;
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <I18nProvider>
     <AppProvider>
       <Router>
         <AuthProvider>
@@ -65,6 +67,7 @@ createRoot(document.getElementById('root')!).render(
         </AuthProvider>
       </Router>
     </AppProvider>
+    </I18nProvider>
   </StrictMode>,
 );
 

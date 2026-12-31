@@ -5,7 +5,8 @@ import { api, type ActType, type ApiAppointment, type ApiDossier, type ApiUser, 
 import { useAsync } from '../../lib/useAsync';
 import { useAuth } from '../../lib/auth';
 import { useApp } from '../../lib/store';
-import { addDays, hhmm, localYmd, longDay, minutesOfDay, zonedToUtc } from '../../lib/time';
+import { addDays, hhmm, localYmd, minutesOfDay, zonedToUtc } from '../../lib/time';
+import { useT, formatLongDate } from '../../i18n';
 import { Badge, Button, Card, Field, Modal, PageHeader, inputCls, cx, type Tone } from '../../components/ui';
 
 export const actMeta: Record<ActType, { label: string; border: string; tone: Tone }> = {
@@ -22,6 +23,7 @@ const H0 = 7, H1 = 19, PX = 56; // 7h–19h, 56 px par heure
 
 export default function AgendaApi() {
   const { me } = useAuth();
+  const { t, lang } = useT();
   const tz = me?.clinic.timezone ?? 'America/Port-au-Prince';
   const today = localYmd(new Date(), tz);
   const [day, setDay] = useState(today);
@@ -29,7 +31,7 @@ export default function AgendaApi() {
   const [editing, setEditing] = useState<ApiAppointment | 'new' | null>(null);
   const [selected, setSelected] = useState<ApiAppointment | null>(null);
   const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(timer); }, []);
 
   const appts = data ?? [];
   const rooms = useMemo(() => [...new Set([...DEFAULT_ROOMS, ...appts.map((a) => a.room)])], [appts]);
@@ -39,15 +41,15 @@ export default function AgendaApi() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Agenda" subtitle={<span className="inline-block first-letter:uppercase">{longDay(day, tz)} · {active.length} rendez-vous</span>}
+      <PageHeader title={t('agenda.title')} subtitle={<span className="inline-block first-letter:uppercase">{formatLongDate(day, lang)} · {t('agenda.count', { n: active.length })}</span>}
         actions={<>
           <div className="flex items-center gap-1">
-            <Button size="sm" aria-label="Jour précédent" onClick={() => setDay(addDays(day, -1))}><ChevronLeft size={14} /></Button>
-            <Button size="sm" variant={day === today ? 'primary' : 'outline'} onClick={() => setDay(today)}>Aujourd'hui</Button>
-            <Button size="sm" aria-label="Jour suivant" onClick={() => setDay(addDays(day, 1))}><ChevronRight size={14} /></Button>
-            <input type="date" aria-label="Choisir une date" className={cx(inputCls, 'w-36')} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
+            <Button size="sm" aria-label={t('agenda.prevDay')} onClick={() => setDay(addDays(day, -1))}><ChevronLeft size={14} /></Button>
+            <Button size="sm" variant={day === today ? 'primary' : 'outline'} onClick={() => setDay(today)}>{t('agenda.today')}</Button>
+            <Button size="sm" aria-label={t('agenda.nextDay')} onClick={() => setDay(addDays(day, 1))}><ChevronRight size={14} /></Button>
+            <input type="date" aria-label={t('agenda.pickDate')} className={cx(inputCls, 'w-36')} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
           </div>
-          <Button variant="primary" icon={<Plus size={15} />} onClick={() => setEditing('new')}>Nouveau rendez-vous</Button>
+          <Button variant="primary" icon={<Plus size={15} />} onClick={() => setEditing('new')}>{t('agenda.new')}</Button>
         </>} />
 
       <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
@@ -70,8 +72,8 @@ export default function AgendaApi() {
                         className={cx('absolute inset-x-1 overflow-hidden rounded border border-l-4 border-line bg-panel px-1.5 py-0.5 text-left text-[11px] shadow-card hover:z-20 hover:shadow-pop', actMeta[a.type].border,
                           a.status === 'TERMINE' && 'opacity-60', (a.status === 'ANNULE' || a.status === 'ABSENT') && 'line-through opacity-40', a.status === 'EN_COURS' && 'ring-2 ring-violet-400')}
                         style={{ top: top + 1, height: h }}>
-                        <div className="flex justify-between gap-1"><b className="truncate">{a.dossier ? `${a.dossier.woman.firstName} ${a.dossier.woman.lastName}` : a.note ?? actMeta[a.type].label}</b><span className="num shrink-0 text-muted">{hhmm(a.startsAt, tz)}</span></div>
-                        <div className="truncate text-muted">{actMeta[a.type].label}{a.staff && ` · ${a.staff.name}`}</div>
+                        <div className="flex justify-between gap-1"><b className="truncate">{a.dossier ? `${a.dossier.woman.firstName} ${a.dossier.woman.lastName}` : a.note ?? t(`act.${a.type}`)}</b><span className="num shrink-0 text-muted">{hhmm(a.startsAt, tz)}</span></div>
+                        <div className="truncate text-muted">{t(`act.${a.type}`)}{a.staff && ` · ${a.staff.name}`}</div>
                       </button>
                     );
                   })}
@@ -79,21 +81,21 @@ export default function AgendaApi() {
               ))}
             </div>
           </div>
-          {loading && <p className="p-3 text-center text-xs text-muted">Chargement…</p>}
+          {loading && <p className="p-3 text-center text-xs text-muted">{t('common.loading')}</p>}
         </Card>
 
-        <Card title="Liste du jour" subtitle="Cliquez pour gérer l’arrivée ou déplacer">
+        <Card title={t('agenda.list')} subtitle={t('agenda.listSub')}>
           <ul className="space-y-1">
             {appts.map((a) => (
               <li key={a.id}>
                 <button onClick={() => setSelected(a)} className="flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left text-xs hover:bg-sunken">
                   {statusMeta[a.status].icon}<span className="num w-10 text-muted">{hhmm(a.startsAt, tz)}</span>
                   <span className="min-w-0 flex-1 truncate">{a.dossier ? `${a.dossier.woman.firstName} ${a.dossier.woman.lastName}` : a.note ?? '—'}</span>
-                  <Badge tone={actMeta[a.type].tone}>{actMeta[a.type].label}</Badge>
+                  <Badge tone={actMeta[a.type].tone}>{t(`act.${a.type}`)}</Badge>
                 </button>
               </li>
             ))}
-            {!loading && appts.length === 0 && <li className="py-6 text-center text-xs text-muted">Aucun rendez-vous ce jour.</li>}
+            {!loading && appts.length === 0 && <li className="py-6 text-center text-xs text-muted">{t('agenda.empty')}</li>}
           </ul>
         </Card>
       </div>
@@ -106,26 +108,27 @@ export default function AgendaApi() {
 
 function ApptActions({ a, tz, onClose, onEdit, onChanged }: { a: ApiAppointment; tz: string; onClose: () => void; onEdit: () => void; onChanged: () => void }) {
   const { toast } = useApp();
+  const { t } = useT();
   const setStatus = async (status: ApptStatus) => {
-    try { await api.patch(`/appointments/${a.id}`, { status }); toast(`Rendez-vous : ${statusMeta[status].label.toLowerCase()}`); onChanged(); }
+    try { await api.patch(`/appointments/${a.id}`, { status }); toast(t('agenda.toastStatus', { status: t(`agenda.st.${status}`).toLowerCase() })); onChanged(); }
     catch (e) { toast((e as Error).message, 'bad'); }
   };
   return (
-    <Modal open onClose={onClose} title={`${actMeta[a.type].label} · ${hhmm(a.startsAt, tz)}–${hhmm(a.endsAt, tz)}`}
-      footer={<><Button variant="ghost" onClick={onClose}>Fermer</Button><Button onClick={onEdit}>Déplacer / modifier</Button></>}>
+    <Modal open onClose={onClose} title={`${t(`act.${a.type}`)} · ${hhmm(a.startsAt, tz)}–${hhmm(a.endsAt, tz)}`}
+      footer={<><Button variant="ghost" onClick={onClose}>{t('common.close')}</Button><Button onClick={onEdit}>{t('agenda.move')}</Button></>}>
       <dl className="space-y-1.5 text-[13px]">
-        <div className="flex justify-between"><dt className="text-muted">Patiente</dt><dd>{a.dossier ? <Link className="font-semibold hover:underline" to={`/patients/${a.dossier.id}`}>{a.dossier.woman.firstName} {a.dossier.woman.lastName}{a.dossier.partner && ` & ${a.dossier.partner.firstName}`}</Link> : '—'}</dd></div>
-        <div className="flex justify-between"><dt className="text-muted">Salle</dt><dd>{a.room}</dd></div>
-        <div className="flex justify-between"><dt className="text-muted">Intervenant</dt><dd>{a.staff?.name ?? '—'}</dd></div>
-        <div className="flex justify-between"><dt className="text-muted">Statut</dt><dd className="flex items-center gap-1">{statusMeta[a.status].icon}{statusMeta[a.status].label}</dd></div>
-        {a.note && <div className="flex justify-between"><dt className="text-muted">Note</dt><dd>{a.note}</dd></div>}
+        <div className="flex justify-between"><dt className="text-muted">{t('agenda.patient')}</dt><dd>{a.dossier ? <Link className="font-semibold hover:underline" to={`/patients/${a.dossier.id}`}>{a.dossier.woman.firstName} {a.dossier.woman.lastName}{a.dossier.partner && ` & ${a.dossier.partner.firstName}`}</Link> : '—'}</dd></div>
+        <div className="flex justify-between"><dt className="text-muted">{t('agenda.room')}</dt><dd>{a.room}</dd></div>
+        <div className="flex justify-between"><dt className="text-muted">{t('agenda.staff')}</dt><dd>{a.staff?.name ?? '—'}</dd></div>
+        <div className="flex justify-between"><dt className="text-muted">{t('common.status')}</dt><dd className="flex items-center gap-1">{statusMeta[a.status].icon}{t(`agenda.st.${a.status}`)}</dd></div>
+        {a.note && <div className="flex justify-between"><dt className="text-muted">{t('common.note')}</dt><dd>{a.note}</dd></div>}
       </dl>
       <div className="mt-4 flex flex-wrap gap-2">
-        {a.status === 'PREVU' && <Button variant="primary" onClick={() => setStatus('EN_COURS')}>Marquer l'arrivée</Button>}
-        {a.status === 'EN_COURS' && <Button variant="primary" onClick={() => setStatus('TERMINE')}>Terminer</Button>}
-        {a.status === 'PREVU' && <Button onClick={() => setStatus('ABSENT')}>Absent·e</Button>}
-        {a.status !== 'ANNULE' && a.status !== 'TERMINE' && <Button variant="ghost" onClick={() => setStatus('ANNULE')}>Annuler le rendez-vous</Button>}
-        {(a.status === 'ANNULE' || a.status === 'ABSENT') && <Button onClick={() => setStatus('PREVU')}>Rétablir</Button>}
+        {a.status === 'PREVU' && <Button variant="primary" onClick={() => setStatus('EN_COURS')}>{t('agenda.markArrival')}</Button>}
+        {a.status === 'EN_COURS' && <Button variant="primary" onClick={() => setStatus('TERMINE')}>{t('agenda.finish')}</Button>}
+        {a.status === 'PREVU' && <Button onClick={() => setStatus('ABSENT')}>{t('agenda.absent')}</Button>}
+        {a.status !== 'ANNULE' && a.status !== 'TERMINE' && <Button variant="ghost" onClick={() => setStatus('ANNULE')}>{t('agenda.cancelAppt')}</Button>}
+        {(a.status === 'ANNULE' || a.status === 'ABSENT') && <Button onClick={() => setStatus('PREVU')}>{t('agenda.restore')}</Button>}
       </div>
     </Modal>
   );
@@ -133,6 +136,7 @@ function ApptActions({ a, tz, onClose, onEdit, onChanged }: { a: ApiAppointment;
 
 function ApptForm({ initial, day, tz, rooms, onClose, onSaved }: { initial: ApiAppointment | null; day: string; tz: string; rooms: string[]; onClose: () => void; onSaved: (day: string) => void }) {
   const { toast } = useApp();
+  const { t } = useT();
   const users = useAsync(() => api.get<ApiUser[]>('/users'), []);
   const durOf = (a: ApiAppointment) => Math.round((new Date(a.endsAt).getTime() - new Date(a.startsAt).getTime()) / 60000);
   const [f, setF] = useState({
@@ -146,8 +150,8 @@ function ApptForm({ initial, day, tz, rooms, onClose, onSaved }: { initial: ApiA
   const [error, setError] = useState('');
   useEffect(() => {
     if (dossier || initial) return;
-    const t = setTimeout(() => { api.get<ApiDossier[]>(`/dossiers${q ? `?q=${encodeURIComponent(q)}` : ''}`).then((r) => setResults(r.slice(0, 5))).catch(() => setResults([])); }, 200);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => { api.get<ApiDossier[]>(`/dossiers${q ? `?q=${encodeURIComponent(q)}` : ''}`).then((r) => setResults(r.slice(0, 5))).catch(() => setResults([])); }, 200);
+    return () => clearTimeout(timer);
   }, [q, dossier, initial]);
 
   const submit = async () => {
@@ -157,40 +161,40 @@ function ApptForm({ initial, day, tz, rooms, onClose, onSaved }: { initial: ApiA
     try {
       if (initial) await api.patch(`/appointments/${initial.id}`, { startsAt, endsAt, room: f.room, staffId: f.staffId || null, note: f.note || undefined });
       else await api.post('/appointments', { type: f.type, startsAt, endsAt, room: f.room, staffId: f.staffId || undefined, dossierId: dossier?.id, note: f.note || undefined });
-      toast(initial ? 'Rendez-vous déplacé' : 'Rendez-vous créé');
+      toast(initial ? t('agenda.moved') : t('agenda.created'));
       onSaved(f.date);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
 
   return (
-    <Modal open onClose={onClose} title={initial ? 'Déplacer le rendez-vous' : 'Nouveau rendez-vous'} width="max-w-xl"
-      footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="primary" disabled={busy} onClick={submit}>{initial ? 'Enregistrer' : 'Créer'}</Button></>}>
+    <Modal open onClose={onClose} title={initial ? t('agenda.formMove') : t('agenda.formNew')} width="max-w-xl"
+      footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy} onClick={submit}>{initial ? t('common.save') : t('common.create')}</Button></>}>
       <div className="space-y-3">
-        {!initial && <Field label="Type d'acte"><select id="a-type" className={inputCls} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as ActType })}>{(Object.keys(actMeta) as ActType[]).map((t) => <option key={t} value={t}>{actMeta[t].label}</option>)}</select></Field>}
+        {!initial && <Field label={t('agenda.type')}><select id="a-type" className={inputCls} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as ActType })}>{(Object.keys(actMeta) as ActType[]).map((k) => <option key={k} value={k}>{t(`act.${k}`)}</option>)}</select></Field>}
         {!initial && f.type !== 'STAFF' && (
-          <Field label="Patiente (facultatif)">
+          <Field label={t('agenda.patientOptional')}>
             {dossier ? (
-              <div className="flex items-center justify-between rounded border border-brand-300 bg-brand-50 px-3 py-1.5 text-[13px] dark:bg-brand-900/30"><b>{dossier.label}</b><Button size="sm" variant="ghost" onClick={() => setDossier(null)}>Changer</Button></div>
+              <div className="flex items-center justify-between rounded border border-brand-300 bg-brand-50 px-3 py-1.5 text-[13px] dark:bg-brand-900/30"><b>{dossier.label}</b><Button size="sm" variant="ghost" onClick={() => setDossier(null)}>{t('common.change')}</Button></div>
             ) : (
               <div>
-                <input id="a-dossier" className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un dossier…" />
+                <input id="a-dossier" className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.searchDossier')} />
                 <ul className="mt-1 rounded border border-line">{results.map((d) => <li key={d.id}><button className="w-full px-3 py-1.5 text-left text-[13px] hover:bg-sunken" onClick={() => setDossier({ id: d.id, label: `${d.woman.firstName} ${d.woman.lastName}` })}>{d.woman.firstName} {d.woman.lastName} <span className="num text-[11px] text-muted">{d.number}</span></button></li>)}</ul>
               </div>
             )}
           </Field>
         )}
-        {initial?.dossier && <p className="text-[13px]">Patiente : <b>{dossier?.label}</b></p>}
+        {initial?.dossier && <p className="text-[13px]">{t('agenda.patient')} : <b>{dossier?.label}</b></p>}
         <div className="grid grid-cols-3 gap-2">
-          <Field label="Date"><input id="a-date" type="date" className={inputCls} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
-          <Field label="Heure (clinique)"><input id="a-time" type="time" step={300} className={inputCls} value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></Field>
-          <Field label="Durée"><select id="a-dur" className={inputCls} value={f.duration} onChange={(e) => setF({ ...f, duration: Number(e.target.value) })}>{[15, 20, 30, 45, 60, 90].map((m) => <option key={m} value={m}>{m} min</option>)}</select></Field>
+          <Field label={t('common.date')}><input id="a-date" type="date" className={inputCls} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+          <Field label={t('agenda.timeClinic')}><input id="a-time" type="time" step={300} className={inputCls} value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></Field>
+          <Field label={t('agenda.duration')}><select id="a-dur" className={inputCls} value={f.duration} onChange={(e) => setF({ ...f, duration: Number(e.target.value) })}>{[15, 20, 30, 45, 60, 90].map((m) => <option key={m} value={m}>{m} min</option>)}</select></Field>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Salle"><select id="a-room" className={inputCls} value={f.room} onChange={(e) => setF({ ...f, room: e.target.value })}>{rooms.map((r) => <option key={r}>{r}</option>)}</select></Field>
-          <Field label="Intervenant"><select id="a-staff" className={inputCls} value={f.staffId} onChange={(e) => setF({ ...f, staffId: e.target.value })}><option value="">—</option>{(users.data ?? []).filter((u) => u.active && u.role !== 'ACCUEIL').map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></Field>
+          <Field label={t('agenda.room')}><select id="a-room" className={inputCls} value={f.room} onChange={(e) => setF({ ...f, room: e.target.value })}>{rooms.map((r) => <option key={r}>{r}</option>)}</select></Field>
+          <Field label={t('agenda.staff')}><select id="a-staff" className={inputCls} value={f.staffId} onChange={(e) => setF({ ...f, staffId: e.target.value })}><option value="">—</option>{(users.data ?? []).filter((u) => u.active && u.role !== 'ACCUEIL').map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></Field>
         </div>
-        <Field label="Note"><input id="a-note" className={inputCls} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
-        <p className="text-[11px] text-muted">Heures exprimées dans le fuseau de la clinique ({tz}).</p>
+        <Field label={t('common.note')}><input id="a-note" className={inputCls} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
+        <p className="text-[11px] text-muted">{t('agenda.tzNote', { tz })}</p>
         {error && <p role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}
       </div>
     </Modal>

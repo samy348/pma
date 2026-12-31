@@ -36,7 +36,7 @@ Pour un serveur d'API sur une autre adresse : `VITE_API_URL=https://api.exemple.
 
 Comptes de démo (mot de passe `Demo-Artis-2026`) : `admin@demo.ht`, `medecin@demo.ht`, `embryo@demo.ht`, `coord@demo.ht`, `accueil@demo.ht`, `direction@demo.ht`.
 
-Tests (63, sur une vraie base `artis_test` réinitialisée à chaque lancement) :
+Tests (65, sur une vraie base `artis_test` réinitialisée à chaque lancement) :
 
 ```bash
 cd server && npm test
@@ -76,6 +76,8 @@ cp deploy/env.example .env    # ARTIS_HOST, DB_PASSWORD, JWT_SECRET, BACKUP_AGE_
 docker compose up -d --build  # base + API + interface HTTPS (Caddy) + sauvegardes
 ```
 
+**Langues** : français et **kreyòl ayisyen**, au choix de chaque utilisateur (sélecteur FR | KR, préférence enregistrée sur le compte). Traduits : connexion, menu, tableau de bord, agenda, patients, facturation, consentements, et **reçus imprimés en kreyòl ou en français au choix**, avec un libellé kreyòl facultatif pour chaque acte de la grille tarifaire. Les écrans cliniques et de laboratoire restent en français. Traduction à faire relire : **[docs/traduction-kreyol.md](docs/traduction-kreyol.md)** (régénérer avec `npm run i18n:export` dans `web/`).
+
 **Résilience réseau** : nouvelles tentatives automatiques avec clé anti-doublon (un paiement ou une consultation rejoués ne sont enregistrés qu'une fois) ; bandeau en cas de coupure ; session conservée ; application disponible au rechargement (fichiers en cache, **jamais les données de santé**).
 
 ## Feuille de route
@@ -83,7 +85,7 @@ docker compose up -d --build  # base + API + interface HTTPS (Caddy) + sauvegard
 1. **Relier les modules restants** : grossesse & relais, staff RCP, andrologie, biopsie PGT, AMP-vigilance, statistiques, portail patient.
 2. **Faire valider le délai de réflexion et les règles de conservation** par un juriste au regard du droit haïtien (le délai est réglable par clinique).
 3. **Mode hors ligne complet** (saisies différées pendant une longue coupure du réseau local) : à envisager après retour d'expérience ; le serveur sur place couvre déjà les coupures d'Internet.
-4. **Langues** : français et créole haïtien (interface et portail patient), anglais pour l'export.
+4. **Langues** : faire relire le kreyòl par un locuteur natif (document fourni) ; traduire ensuite les écrans cliniques si le personnel le souhaite, et le portail patient.
 5. **Portail patient et notifications** : SMS / WhatsApp pour les rappels d'injection et de rendez-vous.
 6. **Valider la construction Docker** et l'installation complète sur le premier serveur de clinique.
 7. **Exploitation commerciale** : création de clinique en libre-service, abonnements, sauvegardes par établissement.

@@ -74,6 +74,13 @@ describe('Factures : modification, annulation', () => {
     await desk.post(`/invoices/${paid.id}/payments`, { amount: 500, method: 'ESPECES' });
     expect((await dir.post(`/invoices/${paid.id}/cancel`, { reason: 'Test annulation' })).status).toBe(409);
   });
+  it('conserve le libellé kreyòl des actes sur la facture (reçus en kreyòl)', async () => {
+    const t = (await desk.get('/tariffs')).body.find((x: { code: string }) => x.code === 'BHCG');
+    expect(t.labelHt).toBe('Tès β-hCG');
+    const inv = (await desk.post(`/dossiers/${dossierId}/invoices`, { lines: [{ code: t.code, label: t.label, labelHt: t.labelHt, unitPrice: Number(t.price) }] })).body;
+    expect(inv.lines[0].labelHt).toBe('Tès β-hCG');
+    expect((await dir.patch(`/tariffs/${t.id}`, { labelHt: 'Egzamen β-hCG' })).body.labelHt).toBe('Egzamen β-hCG');
+  });
   it('filtre les factures impayées', async () => {
     const r = await desk.get('/invoices?status=IMPAYEES');
     expect(r.body.every((i: { status: string }) => ['EMISE', 'PARTIELLE'].includes(i.status))).toBe(true);
