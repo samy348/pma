@@ -140,11 +140,14 @@ describe('Traçabilité', () => {
     const r = await emb.post('/witness', { step: 'ICSI', expected: ['BOITE-1', 'PAILLETTE-1'], scanned: ['BOITE-1', 'PAILLETTE-2'] });
     expect(r.body.ok).toBe(false);
   });
-  it('bloque la sortie de paillette sans témoin concordant', async () => {
+  it('bloque la sortie de paillette sans témoin concordant et authentifié', async () => {
     const s = await prisma.straw.findFirstOrThrow({ where: { code: 'CRY-24-0001' } });
     const bad = await emb.post('/witness', { step: 'Sortie', expected: ['CRY-24-0002'], scanned: ['CRY-24-0002'] });
     expect((await emb.post(`/straws/${s.id}/release`, { status: 'DECONGELEE', witnessEventId: bad.body.id })).status).toBe(400);
-    const good = await emb.post('/witness', { step: 'Sortie', expected: ['CRY-24-0001', 'PAT-X'], scanned: ['CRY-24-0001', 'PAT-X'] });
+    const unverified = await emb.post('/witness', { step: 'Sortie', expected: ['CRY-24-0001'], scanned: ['CRY-24-0001'] });
+    expect((await emb.post(`/straws/${s.id}/release`, { status: 'DECONGELEE', witnessEventId: unverified.body.id })).status).toBe(400);
+    const good = await emb.post('/witness', { step: 'Sortie', expected: ['CRY-24-0001', 'PAT-X'], scanned: ['CRY-24-0001', 'PAT-X'], witnessCredentials: { email: 'medecin@demo.ht', password: 'Demo-Artis-2026' } });
+    expect(good.body.witnessVerified).toBe(true);
     expect((await emb.post(`/straws/${s.id}/release`, { status: 'DECONGELEE', witnessEventId: good.body.id })).status).toBe(200);
   });
   it("le journal d'audit est inaltérable", async () => {

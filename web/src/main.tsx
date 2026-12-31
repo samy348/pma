@@ -12,6 +12,8 @@ import StimulationApi from './pages/api/StimulationApi';
 import DashboardApi from './pages/api/DashboardApi';
 import AgendaApi from './pages/api/AgendaApi';
 import FacturationApi from './pages/api/FacturationApi';
+import ConsentementsApi from './pages/api/ConsentementsApi';
+import CryobanqueApi from './pages/api/CryobanqueApi';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import Patients from './pages/Patients';
@@ -45,10 +47,10 @@ createRoot(document.getElementById('root')!).render(
             <Route path="labo/embryologie" element={<Embryology />} />
             <Route path="labo/andrologie" element={<Andrology />} />
             <Route path="labo/pgt" element={<Pgt />} />
-            <Route path="labo/cryobanque" element={<Cryobank />} />
+            <Route path="labo/cryobanque" element={DEMO ? <Cryobank /> : <CryobanqueApi />} />
             <Route path="labo/decongelation" element={<Thaw />} />
             <Route path="labo/temoin" element={<Witness />} />
-            <Route path="admin/consentements" element={<Consents />} />
+            <Route path="admin/consentements" element={DEMO ? <Consents /> : <ConsentementsApi />} />
             <Route path="admin/vigilance" element={<VigilancePage />} />
             <Route path="admin/registre" element={<Registry />} />
             <Route path="admin/facturation" element={DEMO ? <Billing /> : <FacturationApi />} />
