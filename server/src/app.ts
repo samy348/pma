@@ -15,6 +15,7 @@ import { consultationRoutes } from './routes/consultations.js';
 import { cycleRoutes } from './routes/cycles.js';
 import { adminRoutes, appointmentRoutes, billingRoutes } from './routes/operations.js';
 import { consentRoutes, cryoRoutes, witnessRoutes } from './routes/traceability.js';
+import { andrologyRoutes, pregnancyRoutes, statsRoutes, vigilanceRoutes } from './routes/modules.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -53,7 +54,7 @@ export async function buildApp() {
   });
 
   await app.register(async (api) => {
-    for (const r of [authRoutes, userRoutes, patientRoutes, dossierRoutes, consultationRoutes, cycleRoutes, cryoRoutes, witnessRoutes, consentRoutes, appointmentRoutes, billingRoutes, adminRoutes]) await api.register(r);
+    for (const r of [authRoutes, userRoutes, patientRoutes, dossierRoutes, consultationRoutes, cycleRoutes, cryoRoutes, witnessRoutes, consentRoutes, appointmentRoutes, billingRoutes, adminRoutes, pregnancyRoutes, andrologyRoutes, vigilanceRoutes, statsRoutes]) await api.register(r);
   }, { prefix: '/api/v1' });
 
   return app;

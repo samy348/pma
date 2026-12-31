@@ -276,6 +276,7 @@ model Cycle {
   scans   Scan[]
   hcg     HcgResult[]
   embryos Embryo[]
+  pregnancyEchos PregnancyEcho[]
 
   @@unique([dossierId, attempt])
   @@index([clinicId, stage])
@@ -638,4 +639,102 @@ model IdempotencyRecord {
 
   @@unique([userId, key])
   @@index([createdAt])
+}
+
+// ───────────────────────── Grossesse ─────────────────────────
+
+/// Échographie de grossesse après PMA (datation, viabilité).
+model PregnancyEcho {
+  id          String   @id @default(cuid())
+  cycleId     String
+  cycle       Cycle    @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  performedAt DateTime @default(now())
+  sacs        Int
+  embryos     Int
+  heartbeat   Boolean
+  /// Longueur cranio-caudale (mm) du plus grand embryon
+  crlMm       Decimal? @db.Decimal(5, 1)
+  bpm         Int?
+  location    String   @default("INTRA_UTERINE")
+  notes       String?
+  authorId    String
+
+  @@index([cycleId, performedAt])
+}
+
+// ───────────────────────── Andrologie ─────────────────────────
+
+/// Spermogramme (seuils de référence OMS 2021) et préparation (TMS).
+model SpermAnalysis {
+  id               String   @id @default(cuid())
+  clinicId         String
+  dossierId        String
+  patientId        String
+  cycleId          String?
+  collectedAt      DateTime
+  abstinenceDays   Int?
+  volumeMl         Decimal  @db.Decimal(4, 1)
+  concentration    Decimal  @db.Decimal(6, 2)   // millions / mL
+  progressivePct   Int
+  totalMotilityPct Int?
+  normalFormsPct   Int?
+  vitalityPct      Int?
+  tmsMillions      Decimal? @db.Decimal(6, 2)
+  preparation      String?
+  conclusion       String
+  witnessEventId   String
+  authorId         String
+  createdAt        DateTime @default(now())
+
+  @@index([clinicId, dossierId])
+}
+
+// ───────────────────────── AMP-vigilance ─────────────────────────
+
+enum AdverseType {
+  HSO
+  COMPLICATION_PONCTION
+  INFECTION
+  INCIDENT_CUVE
+  ERREUR_ATTRIBUTION
+  PERTE_ECHANTILLON
+  AUTRE
+}
+
+enum AdverseSeverity {
+  GRAVE
+  MODERE
+  MINEUR
+}
+
+enum AdverseStatus {
+  DECLARE
+  EN_ANALYSE
+  CLOS
+}
+
+/// Événement indésirable. Grave : déclaration à l'autorité sanitaire sous 48 h.
+model AdverseEvent {
+  id                String          @id @default(cuid())
+  clinicId          String
+  number            String
+  type              AdverseType
+  severity          AdverseSeverity
+  occurredAt        DateTime
+  dossierId         String?
+  description       String
+  immediateActions  String?
+  status            AdverseStatus   @default(DECLARE)
+  reportDueAt       DateTime?
+  reportedAt        DateTime?
+  reportReference   String?
+  rootCause         String?
+  correctiveActions String?
+  closedAt          DateTime?
+  authorId          String
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@unique([clinicId, number])
+  @@index([clinicId, status])
 }

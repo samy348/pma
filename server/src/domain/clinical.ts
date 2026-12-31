@@ -84,3 +84,55 @@ export function canTransition(from: StageName, to: StageName, technique: string)
   const path = STAGE_ORDER.filter((s) => !skip.includes(s));
   return path.indexOf(to) === path.indexOf(from) + 1;
 }
+
+// ───────── Grossesse ─────────
+const DAY_MS = 86_400_000;
+
+/** Âge gestationnel (jours d'aménorrhée) d'après la LCC — formule de Robinson & Fleming. Valide pour LCC 3–80 mm. */
+export function gaDaysFromCrl(crlMm: number) {
+  if (!(crlMm >= 3 && crlMm <= 80)) return null;
+  return Math.round(8.052 * Math.sqrt(crlMm * 1.037) + 23.73);
+}
+
+/** Âge gestationnel d'après le transfert : jours écoulés + âge de l'embryon + 14 jours. */
+export function gaDaysFromTransfer(transferAt: Date, embryoDay: number, at = new Date()) {
+  return Math.floor((at.getTime() - transferAt.getTime()) / DAY_MS) + embryoDay + 14;
+}
+
+/** Date prévue d'accouchement après FIV : transfert + 266 jours − âge de l'embryon (J5 → +261 j, J3 → +263 j). */
+export function eddFromTransfer(transferAt: Date, embryoDay: number) {
+  return new Date(transferAt.getTime() + (266 - embryoDay) * DAY_MS);
+}
+
+export const saLabel = (days: number) => `${Math.floor(days / 7)} SA + ${days % 7} j`;
+
+// ───────── Spermogramme (OMS 2021, 5e percentile) ─────────
+export const WHO_2021 = { volumeMl: 1.4, concentration: 16, total: 39, progressivePct: 30, totalMotilityPct: 42, normalFormsPct: 4, vitalityPct: 54 } as const;
+
+export interface SpermValues { volumeMl: number; concentration: number; progressivePct: number; totalMotilityPct?: number | null; normalFormsPct?: number | null; vitalityPct?: number | null }
+
+/** Conclusion descriptive et paramètres sous les seuils de référence. */
+export function spermConclusion(v: SpermValues) {
+  const total = Math.round(v.volumeMl * v.concentration * 10) / 10;
+  if (v.concentration === 0) return { total, conclusion: 'Azoospermie (à confirmer sur culot de centrifugation)', flags: ['concentration'] as string[] };
+  const flags: string[] = [];
+  if (v.volumeMl < WHO_2021.volumeMl) flags.push('volume');
+  if (v.concentration < WHO_2021.concentration || total < WHO_2021.total) flags.push('concentration');
+  if (v.progressivePct < WHO_2021.progressivePct) flags.push('mobilité');
+  if (v.normalFormsPct != null && v.normalFormsPct < WHO_2021.normalFormsPct) flags.push('morphologie');
+  if (v.vitalityPct != null && v.vitalityPct < WHO_2021.vitalityPct) flags.push('vitalité');
+  const parts = [flags.includes('concentration') && (v.concentration < 5 ? 'oligozoospermie sévère' : 'oligozoospermie'), flags.includes('mobilité') && 'asthénozoospermie', flags.includes('morphologie') && 'tératozoospermie'].filter(Boolean) as string[];
+  let conclusion = parts.length === 3 ? `Oligo-asthéno-tératozoospermie (OAT${v.concentration < 5 ? ' sévère' : ''})` : parts.length ? parts.join(' + ') : 'Normozoospermie';
+  conclusion = conclusion.charAt(0).toUpperCase() + conclusion.slice(1);
+  if (flags.includes('volume')) conclusion += ' · hypospermie';
+  if (flags.includes('vitalité')) conclusion += ' · nécrozoospermie';
+  return { total, conclusion, flags };
+}
+
+/** Orientation indicative selon le TMS (millions de spermatozoïdes mobiles après préparation). */
+export function techniqueFromTms(tms: number | null | undefined) {
+  if (tms == null) return null;
+  if (tms >= 5) return 'IIU ou FIV possibles';
+  if (tms >= 1) return 'FIV possible ; IIU de moindre efficacité';
+  return 'ICSI recommandée';
+}

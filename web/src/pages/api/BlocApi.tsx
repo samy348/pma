@@ -159,7 +159,7 @@ function Transfert() {
               <Card title="Geste">
                 <div className="space-y-3">
                   <Field label="Cathéter"><select id="tr-cath" className={inputCls} value={catheter} onChange={(e) => setCatheter(e.target.value)}><option>Wallace souple</option><option>Guardia Access</option><option>Frydman</option></select></Field>
-                  <Field label="Difficulté"><Tabs value={difficulty} onChange={setDifficulty} items={[{ id: 'FACILE', label: 'Facile' }, { id: 'DIFFICILE', label: 'Difficile' }, { id: 'TRES_DIFFICILE', label: 'Très difficile' }]} /></Field>
+                  <Field label="Difficulté" group><Tabs value={difficulty} onChange={setDifficulty} items={[{ id: 'FACILE', label: 'Facile' }, { id: 'DIFFICILE', label: 'Difficile' }, { id: 'TRES_DIFFICILE', label: 'Très difficile' }]} /></Field>
                   <Button variant="primary" className="w-full" icon={<ShieldCheck size={14} />} disabled={!ready} onClick={() => setWitnessing(true)}>Valider avec contrôle d'identité</Button>
                   {error && <p role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}
                 </div>

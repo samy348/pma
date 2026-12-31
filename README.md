@@ -7,9 +7,9 @@ web/      interface React + TypeScript + Tailwind (20 écrans, données de démo
 server/   API Node.js + Fastify + Prisma + PostgreSQL
 ```
 
-**Modules reliés à l'API** : connexion, tableau de bord (adapté au rôle), agenda, patients & dossiers (création comprise), consultations (brouillon, signature, avenant), démarrage de cycle, monitoring de stimulation et déclenchement, facturation (grille tarifaire, encaissement, reçu, caisse du jour), consentements & registre de conservation, cryobanque (dépôt et sortie avec double contrôle), bloc (ponction et transfert), laboratoire d'embryologie, suivi β-hCG, journal du témoin électronique.
+**Modules reliés à l'API** : connexion, tableau de bord (adapté au rôle), agenda, patients & dossiers (création comprise), consultations (brouillon, signature, avenant), démarrage de cycle, monitoring de stimulation et déclenchement, facturation (grille tarifaire, encaissement, reçu, caisse du jour), consentements & registre de conservation, cryobanque (dépôt et sortie avec double contrôle), bloc (ponction et transfert), laboratoire d'embryologie, suivi β-hCG, journal du témoin électronique, grossesse & relais obstétrical, andrologie (spermogramme), AMP-vigilance, statistiques & qualité.
 
-Encore en démonstration : grossesse & relais obstétrical, staff RCP, andrologie, biopsie PGT, AMP-vigilance, registre & statistiques, portail patient.
+Encore en démonstration : staff RCP, biopsie PGT, portail patient.
 Les autres écrans affichent encore des données de démonstration, avec un bandeau qui le signale.
 
 ## Démarrage en local
@@ -36,7 +36,7 @@ Pour un serveur d'API sur une autre adresse : `VITE_API_URL=https://api.exemple.
 
 Comptes de démo (mot de passe `Demo-Artis-2026`) : `admin@demo.ht`, `medecin@demo.ht`, `embryo@demo.ht`, `coord@demo.ht`, `accueil@demo.ht`, `direction@demo.ht`.
 
-Tests (65, sur une vraie base `artis_test` réinitialisée à chaque lancement) :
+Tests (77, sur une vraie base `artis_test` réinitialisée à chaque lancement) :
 
 ```bash
 cd server && npm test
@@ -52,6 +52,10 @@ cd server && npm test
 | **Consultations** | Historique par dossier et par personne · constantes et IMC calculé · brouillon modifiable par son auteur · **signature = document figé** (verrou en base) · correction par avenant lié |
 | Cycles | Étapes contrôlées (pas de saut) · saisie d'écho · aide au déclenchement calculée par le serveur · ponction à H+36 · **ponction** : check-list de sécurité complète, consentements signés (prise en charge, ICSI) et contrôle d'identité par témoin obligatoires · **laboratoire** : cohérence ovocytes ≥ MII ≥ 2PN, embryons notés (Gardner) et devenir · **transfert** : embryons marqués ou paillettes décongelées du dossier uniquement, justification écrite au-delà d'un embryon, contrôle d'identité, date de β-hCG calculée (J+11 blastocyste, J+14 J2/J3) · β-hCG avec temps de doublement · issue du cycle (grossesse, négatif, fausse couche, GEU, freeze-all, naissance) |
 | Laboratoire | Embryons (grade, score, devenir) · cuves LN2 et relevés · paillettes (emplacement unique) |
+| Grossesse | Échographies (sacs, embryons, activité cardiaque, LCC) · terme par la LCC (Robinson) ou le transfert, écart signalé · date prévue d'accouchement (transfert + 266 j − âge de l'embryon) · grossesse multiple et extra-utérine signalées · lettre de relais imprimable · issue (naissance, fausse couche, GEU) |
+| Andrologie | Spermogramme comparé aux seuils OMS 2021, conclusion automatique (normo-, oligo-, asthéno-, tératozoospermie, OAT, azoospermie…) · orientation indicative selon le TMS · identité de l'échantillon contrôlée par témoin |
+| AMP-vigilance | Numérotation `EI-26-001` · événement grave : déclaration à l'autorité sanitaire sous 48 h, retard signalé sur le tableau de bord · clôture impossible sans cause, actions correctives et, si grave, déclaration |
+| Statistiques | Calculées sur les cycles réels : fécondation, blastulation, grossesse clinique par transfert et par ponction, grossesses multiples, annulations, freeze-all, hyperstimulations, par tranche d'âge et par technique · export CSV pour tableur en français |
 | Traçabilité | Témoin électronique : concordance calculée par le serveur, **le témoin s'authentifie avec son propre mot de passe**, témoin ≠ opérateur · **dépôt et sortie** de paillette impossibles sans contrôle concordant, authentifié et de moins de 30 min · plan de cuve, emplacement libre proposé, relevés d'azote, historique de chaque paillette |
 | Consentements | **Chaque membre du dossier doit signer** (vérifié par identifiant) · décision obligatoire pour la conservation : maintien, don à un couple, don à la recherche, arrêt · maintien → relance annuelle planifiée · don ou arrêt → **confirmation après un délai de réflexion** (90 jours par défaut, réglable par clinique) · **destruction impossible sans arrêt confirmé**, décongélation refusée si le projet parental n'est plus maintenu · relances (portail, SMS, WhatsApp…), refus motivé, statut « échu » automatique · registre de conservation |
 | Agenda | Journée calculée dans le fuseau de la clinique (Port-au-Prince, heure d'été comprise) · conflits de salle refusés · déplacement, arrivée, absence |
@@ -82,7 +86,7 @@ docker compose up -d --build  # base + API + interface HTTPS (Caddy) + sauvegard
 
 ## Feuille de route
 
-1. **Relier les modules restants** : grossesse & relais, staff RCP, andrologie, biopsie PGT, AMP-vigilance, statistiques, portail patient.
+1. **Relier les modules restants** : staff RCP, biopsie PGT, portail patient (comptes patientes sécurisés).
 2. **Faire valider le délai de réflexion et les règles de conservation** par un juriste au regard du droit haïtien (le délai est réglable par clinique).
 3. **Mode hors ligne complet** (saisies différées pendant une longue coupure du réseau local) : à envisager après retour d'expérience ; le serveur sur place couvre déjà les coupures d'Internet.
 4. **Langues** : faire relire le kreyòl par un locuteur natif (document fourni) ; traduire ensuite les écrans cliniques si le personnel le souhaite, et le portail patient.

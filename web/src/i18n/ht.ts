@@ -119,6 +119,7 @@ export const ht: Record<Key, string> = {
   'dash.today': 'jodi a',
   'dash.loadError': 'Nou pa ka chaje tablo bò a',
   'dash.witnessAlert': '{n} diferans nan temwen elektwonik la jodi a',
+  'dash.vigilanceAlert': '{n} gwo ensidan ki poko deklare bay otorite sante a nan 48 è',
   'dash.see': 'Gade',
   'dash.tankAlert': '{name} ({code}) : {state}',
   'dash.tankNoReading': 'pa gen mezi',

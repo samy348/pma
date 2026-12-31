@@ -101,7 +101,7 @@ function NewDossier({ onClose, onCreated }: { onClose: () => void; onCreated: (i
     <Modal open onClose={onClose} title={t('patients.formTitle')} width="max-w-2xl"
       footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={!valid || busy} onClick={submit}>{busy ? t('patients.creating') : t('patients.createBtn')}</Button></>}>
       <div className="space-y-4">
-        <Field label={t('patients.projectType')}><Tabs value={project} onChange={setProject} items={(['COUPLE', 'COUPLE_FEMMES', 'FEMME_SEULE', 'PRESERVATION'] as ApiProject[]).map((id) => ({ id, label: t(`project.${id}`) }))} /></Field>
+        <Field label={t('patients.projectType')} group><Tabs value={project} onChange={setProject} items={(['COUPLE', 'COUPLE_FEMMES', 'FEMME_SEULE', 'PRESERVATION'] as ApiProject[]).map((id) => ({ id, label: t(`project.${id}`) }))} /></Field>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label={t('patients.womanFirst')}><input id="w-first" className={inputCls} value={w.firstName} onChange={(e) => setW({ ...w, firstName: e.target.value })} /></Field>
           <Field label={t('patients.lastName')}><input id="w-last" className={inputCls} value={w.lastName} onChange={(e) => setW({ ...w, lastName: e.target.value })} /></Field>

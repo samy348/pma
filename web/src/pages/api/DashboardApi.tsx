@@ -92,6 +92,7 @@ export default function DashboardApi() {
         </Alert>
       )}
       {d.backup?.status === 'ok' && d.backup.offsite && d.backup.offsite !== 'ok' && <Alert tone="warn" title={t('dash.offsiteTitle')}>{t('dash.offsiteText', { state: d.backup.offsite })}</Alert>}
+      {(d.vigilanceOverdue ?? 0) > 0 && <Alert tone="bad" title={t('dash.vigilanceAlert', { n: d.vigilanceOverdue ?? 0 })} action={<Button size="sm" onClick={() => navigate('/admin/vigilance')}>{t('dash.see')} <ArrowRight size={13} /></Button>} />}
       {d.witnessDiscordancesToday > 0 && <Alert tone="bad" title={t('dash.witnessAlert', { n: d.witnessDiscordancesToday })} action={<Button size="sm" onClick={() => navigate('/labo/temoin')}>{t('dash.see')} <ArrowRight size={13} /></Button>} />}
       {d.tankAlerts.map((tk) => <Alert key={tk.code} tone="warn" title={t('dash.tankAlert', { name: tk.name, code: tk.code, state: tk.ln2Pct === null ? t('dash.tankNoReading') : t('dash.tankLn2', { n: tk.ln2Pct }) })}>{t('dash.tankAction')}</Alert>)}
 
