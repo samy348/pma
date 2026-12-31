@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { env } from './env.js';
 import { prisma } from './db.js';
 import { authPlugin } from './lib/auth.js';
+import { idempotencyPlugin } from './lib/idempotency.js';
 import { HttpError } from './lib/errors.js';
 import { authRoutes, dossierRoutes, patientRoutes, userRoutes } from './routes/core.js';
 import { consultationRoutes } from './routes/consultations.js';
@@ -27,11 +28,12 @@ export async function buildApp() {
   });
 
   await app.register(helmet, { contentSecurityPolicy: false });
-  await app.register(cors, { origin: env.CORS_ORIGIN.split(','), credentials: true });
+  await app.register(cors, { origin: env.CORS_ORIGIN.split(','), credentials: true, allowedHeaders: ['content-type', 'authorization', 'idempotency-key'], exposedHeaders: ['idempotent-replayed'] });
   await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
   await app.register(swagger, { openapi: { info: { title: 'ARTIS PMA API', version: '0.1.0', description: 'API du logiciel clinique de PMA' }, components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } }, security: [{ bearer: [] }] } });
   await app.register(swaggerUi, { routePrefix: '/docs' });
   await app.register(authPlugin);
+  await app.register(idempotencyPlugin);
 
   app.setErrorHandler((err: FastifyError | HttpError | Error, req, reply) => {
     if (err instanceof HttpError) return reply.code(err.statusCode).send({ error: err.message, details: err.details });

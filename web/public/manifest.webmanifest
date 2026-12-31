@@ -1,0 +1,11 @@
+{
+  "name": "ARTIS PMA",
+  "short_name": "ARTIS PMA",
+  "description": "Logiciel clinique de PMA",
+  "lang": "fr",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0d5c75",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

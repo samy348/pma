@@ -8,6 +8,7 @@ import {
 import { useApp, ROLES, type Role } from '../lib/store';
 import { useAuth } from '../lib/auth';
 import { DEMO } from '../lib/api';
+import { ConnectionBanner } from './ConnectionBanner';
 import { coupleName, straws, tanks } from '../data/mock';
 import { Avatar, Badge, Button, Modal, cx } from './ui';
 
@@ -239,6 +240,7 @@ export default function Layout() {
             <Button variant="primary" icon={<Plus size={15} />} onClick={() => navigate('/patients?new=1')}><span className="hidden sm:inline">Nouveau cycle</span></Button>
           </div>
         </header>
+        <ConnectionBanner />
         <main id="main" className="flex-1 overflow-y-auto">
           {!DEMO && loc.pathname !== '/' && !CONNECTED.some((p) => loc.pathname.startsWith(p)) && (
             <div role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

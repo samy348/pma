@@ -8,6 +8,9 @@ const schema = z.object({
   PORT: z.coerce.number().default(3000),
   HOST: z.string().default('0.0.0.0'),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  /** Dossier où le service de sauvegarde écrit last-backup.json (lecture seule pour l'API) */
+  BACKUP_DIR: z.string().optional(),
+  APP_VERSION: z.string().default('0.5.0'),
 });
 
 export const env = schema.parse(process.env);
