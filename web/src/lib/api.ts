@@ -218,3 +218,20 @@ export interface ApiStats {
   byAge: { band: string; cycles: number; transfers: number; pregnancies: number; ratePerTransfer: number | null }[];
   byTechnique: { technique: string; cycles: number; transfers: number; pregnancies: number; ratePerTransfer: number | null }[];
 }
+
+export type StaffDecisionType = 'POURSUIVRE' | 'CHANGER_PROTOCOLE' | 'BILAN_COMPLEMENTAIRE' | 'TRANSFERT_DEUX_EMBRYONS' | 'PGT' | 'DON_OVOCYTES' | 'DON_SPERME' | 'ARRET_PRISE_EN_CHARGE' | 'AUTRE';
+export type StaffCaseStatus = 'A_DISCUTER' | 'DECIDE' | 'REPORTE';
+export interface ApiStaffMeetingRow { id: string; title: string; scheduledAt: string; status: 'PLANIFIEE' | 'CLOSE'; caseCount: number; decided: number; closedAt?: string | null }
+export interface ApiCaseSummary {
+  dossier: { id: string; number: string; projectType: ApiProject; indication?: string | null };
+  woman: { name: string; age: number }; partner: { name: string; age: number } | null;
+  amh: number | null; cfa: number | null; bmi: number | null;
+  attempts: { attempt: number; technique: string; protocol?: string | null; oocytes: number | null; mii: number | null; fertilized: number | null; blastocysts: number; embryosTransferred: number | null; outcome: string }[];
+  failedTransfers: number; frozen: { embryos: number; oocytes: number };
+  sperm: { conclusion: string; tms: number | null } | null;
+  adverseEvents: { number: string; type: string; severity: 'GRAVE' | 'MODERE' | 'MINEUR' }[];
+}
+export interface ApiStaffCase { id: string; dossierId: string; reason: string; status: StaffCaseStatus; decisionType: StaffDecisionType | null; decision: string | null; decidedAt: string | null; carriedFromId: string | null; decidedBy: { id: string; name: string; role: ApiRole } | null; summary: ApiCaseSummary }
+export interface ApiStaffMeeting extends Omit<ApiStaffMeetingRow, 'caseCount' | 'decided'> { attendeeIds: string[]; attendees: { id: string; name: string; role: ApiRole }[]; quorum: { ok: boolean; count: number }; cases: ApiStaffCase[] }
+export interface ApiStaffSuggestion { dossierId: string; number: string; patient: string; age: number; reasons: string[] }
+export interface ApiStaffDecision { id: string; reason: string; status: StaffCaseStatus; decisionType: StaffDecisionType | null; decision: string | null; decidedAt: string | null; meeting: { id: string; scheduledAt: string; title: string; status: 'PLANIFIEE' | 'CLOSE' } }

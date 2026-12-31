@@ -57,7 +57,7 @@ describe('Dossiers', () => {
       partner: { firstName: 'Test', lastName: 'Conjoint', birthDate: '1990-01-01', sex: 'M' },
     });
     expect(r.status).toBe(201);
-    expect(r.body.number).toMatch(/^AMP-\d{2}-0009$/);
+    expect(r.body.number).toMatch(/^AMP-\d{2}-0010$/);
     expect(await prisma.consent.count({ where: { dossierId: r.body.id, type: 'PRISE_EN_CHARGE' } })).toBe(1);
   });
   it('refuse un conjoint pour un projet femme seule', async () => {

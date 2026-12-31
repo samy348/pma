@@ -738,3 +738,64 @@ model AdverseEvent {
   @@unique([clinicId, number])
   @@index([clinicId, status])
 }
+
+// ───────────────────────── Staff RCP ─────────────────────────
+
+enum MeetingStatus {
+  PLANIFIEE
+  CLOSE
+}
+
+/// Réunion de concertation pluridisciplinaire.
+model StaffMeeting {
+  id          String        @id @default(cuid())
+  clinicId    String
+  scheduledAt DateTime
+  title       String
+  status      MeetingStatus @default(PLANIFIEE)
+  attendeeIds String[]
+  closedAt    DateTime?
+  createdBy   String
+  createdAt   DateTime      @default(now())
+  cases       StaffCase[]
+
+  @@index([clinicId, scheduledAt])
+}
+
+enum StaffDecisionType {
+  POURSUIVRE
+  CHANGER_PROTOCOLE
+  BILAN_COMPLEMENTAIRE
+  TRANSFERT_DEUX_EMBRYONS
+  PGT
+  DON_OVOCYTES
+  DON_SPERME
+  ARRET_PRISE_EN_CHARGE
+  AUTRE
+}
+
+enum StaffCaseStatus {
+  A_DISCUTER
+  DECIDE
+  REPORTE
+}
+
+model StaffCase {
+  id           String             @id @default(cuid())
+  meetingId    String
+  meeting      StaffMeeting       @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  dossierId    String
+  reason       String
+  status       StaffCaseStatus    @default(A_DISCUTER)
+  decisionType StaffDecisionType?
+  decision     String?
+  decidedById  String?
+  decidedAt    DateTime?
+  /// Cas reporté depuis une réunion précédente
+  carriedFromId String?
+  createdBy    String
+  createdAt    DateTime           @default(now())
+
+  @@unique([meetingId, dossierId])
+  @@index([dossierId])
+}

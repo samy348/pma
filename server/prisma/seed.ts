@@ -15,7 +15,7 @@ async function main() {
   if (process.env.NODE_ENV === 'production') throw new Error('Seed interdit en production');
 
   // Remise à zéro (les tables en ajout seul sont vidées par TRUNCATE, qui ne déclenche pas les triggers ligne)
-  await prisma.$executeRawUnsafe(`TRUNCATE "AdverseEvent","SpermAnalysis","PregnancyEcho","IdempotencyRecord","Payment","InvoiceLine","Invoice","Tariff","AuditLog","WitnessEvent","Appointment","Consent","Straw","TankReading","Tank","Embryo","HcgResult","Scan","Cycle","Consultation","Dossier","Patient","Counter","User","Clinic" RESTART IDENTITY CASCADE`);
+  await prisma.$executeRawUnsafe(`TRUNCATE "StaffCase","StaffMeeting","AdverseEvent","SpermAnalysis","PregnancyEcho","IdempotencyRecord","Payment","InvoiceLine","Invoice","Tariff","AuditLog","WitnessEvent","Appointment","Consent","Straw","TankReading","Tank","Embryo","HcgResult","Scan","Cycle","Consultation","Dossier","Patient","Counter","User","Clinic" RESTART IDENTITY CASCADE`);
 
   const clinic = await prisma.clinic.create({ data: { name: 'Centre de Fertilité Démo · Pétion-Ville', address: 'Pétion-Ville, Haïti', phone: '+509 0000 0000' } });
   const hash = await bcrypt.hash(DEMO_PASSWORD, 12);
@@ -167,6 +167,25 @@ async function main() {
   await prisma.counter.create({ data: { clinicId: clinic.id, key: `FAC-${String(new Date().getFullYear()).slice(2)}`, value: 1 } });
 
   await prisma.witnessEvent.create({ data: { clinicId: clinic.id, step: 'Recueil ovocytaire → boîte', expected: ['PAT-' + d2.number, 'BOITE-01'], scanned: ['PAT-' + d2.number, 'BOITE-01'], ok: true, operatorId: emb.id, witnessId: md.id } });
+
+  // Patiente à 2 échecs de transfert : doit être suggérée au staff
+  const w9 = await p('Guerline', 'Saint-Fleur', '1985-09-14', 'F');
+  const m9 = await p('Ronald', 'Saint-Fleur', '1983-02-27', 'M');
+  const d9 = await dossier({ projectType: 'COUPLE', womanId: w9.id, partnerId: m9.id, indication: 'Infertilité inexpliquée', amh: 0.8, cfa: 5, bmi: 26.1 });
+  for (const [att, start] of [[1, -260], [2, -120]] as const) {
+    const c = await prisma.cycle.create({ data: { clinicId: clinic.id, dossierId: d9.id, attempt: att, technique: 'ICSI', protocol: 'Antagoniste', stage: 'CLOS', startedAt: d(start), oocytes: 6, mii: 5, fertilized: 3, opuAt: d(start + 12), transferAt: d(start + 17), embryosTransferred: 1, transferDetails: { items: ['E1 3BB'], embryoDay: 5 }, outcome: 'NEGATIF', closedAt: d(start + 30) } });
+    await embryosOf(c.id, ['3BB', '2BC', 'Arrêt']);
+  }
+
+  // Staff RCP : réunion passée (décision pour la grossesse gémellaire), réunion du jour, réunion suivante
+  const past = await prisma.staffMeeting.create({ data: { clinicId: clinic.id, scheduledAt: at(-46, 16), title: 'Staff pluridisciplinaire', status: 'CLOSE', closedAt: at(-46, 17), attendeeIds: [md.id, emb.id, nurse.id], createdBy: nurse.id } });
+  await prisma.staffCase.create({ data: { meetingId: past.id, dossierId: d8.id, reason: '3ᵉ tentative, réserve ovarienne basse : nombre d’embryons à transférer', status: 'DECIDE', decisionType: 'TRANSFERT_DEUX_EMBRYONS', decision: 'Transfert de deux blastocystes accepté (3ᵉ tentative, AMH 1,0). Information du couple sur le risque de grossesse gémellaire.', decidedById: md.id, decidedAt: at(-46, 17), createdBy: nurse.id } });
+  const today = await prisma.staffMeeting.create({ data: { clinicId: clinic.id, scheduledAt: at(0, 16), title: 'Staff pluridisciplinaire', createdBy: nurse.id } });
+  await prisma.staffCase.createMany({ data: [
+    { meetingId: today.id, dossierId: d3.id, reason: 'Échec du transfert frais ; TEC en cours : conduite à tenir en cas de nouvel échec', createdBy: nurse.id },
+    { meetingId: today.id, dossierId: d1.id, reason: 'Complication hémorragique à la ponction : prévention pour la prochaine tentative', createdBy: md.id },
+  ] });
+  await prisma.staffMeeting.create({ data: { clinicId: clinic.id, scheduledAt: at(7, 16), title: 'Staff pluridisciplinaire', createdBy: nurse.id } });
 
   // Andrologie : spermogramme du conjoint (OATS), identité de l'échantillon contrôlée par témoin
   const wSperm = await prisma.witnessEvent.create({ data: { clinicId: clinic.id, step: 'Recueil de sperme → tube', expected: [d1.number], scanned: [d1.number], ok: true, operatorId: emb.id, witnessId: md.id, witnessVerified: true, at: d(-61, 8) } });
