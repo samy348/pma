@@ -96,7 +96,21 @@ export type ApiStage = 'BILAN' | 'STIMULATION' | 'DECLENCHEMENT' | 'PONCTION' | 
 export type ApiProject = 'COUPLE' | 'COUPLE_FEMMES' | 'FEMME_SEULE' | 'PRESERVATION';
 
 export interface Me { id: string; name: string; email: string; role: ApiRole; locale?: string; clinic: { id: string; name: string; currency: 'HTG' | 'USD'; timezone: string; locale: string } }
-export interface ApiPatient { id: string; firstName: string; lastName: string; birthDate: string; sex: 'F' | 'M'; bloodGroup?: string | null; phone?: string | null; idDocType?: string | null; idDocNo?: string | null; age?: number }
+export interface ApiPatient { id: string; firstName: string; lastName: string; birthDate: string; sex: 'F' | 'M'; bloodGroup?: string | null; phone?: string | null; idDocType?: string | null; idDocNo?: string | null; age?: number; reminderChannel?: ReminderChannel; lang?: 'fr' | 'ht' }
+export type ReminderChannel = 'SMS' | 'WHATSAPP' | 'AUCUN';
+export type ReminderKind = 'RDV' | 'INJECTION' | 'DECLENCHEMENT' | 'HCG';
+export type ReminderStatus = 'PLANIFIE' | 'EN_COURS' | 'ENVOYE' | 'ECHEC' | 'ANNULE' | 'IGNORE';
+export interface ApiReminder {
+  id: string; kind: ReminderKind; patientId: string; dossierId: string | null; sourceId: string; eventAt: string; scheduledAt: string; channel: ReminderChannel; to: string | null; body: string;
+  status: ReminderStatus; attempts: number; error: string | null; sentAt: string | null; sentVia: ReminderChannel | null;
+  patient: { id: string; firstName: string; lastName: string; phone: string | null } | null; dossierNumber: string | null;
+}
+export interface ApiReminderSummary {
+  settings: { enabled: boolean; eveHour: number; injectionHour: number; discreet: boolean };
+  gateway: { provider: 'console' | 'twilio'; sms: boolean; whatsapp: boolean };
+  counts: { planned: number; sentToday: number; failed: number; ignored: number };
+  samples: Record<'fr' | 'ht', Record<ReminderKind, string>>;
+}
 export interface ApiCycle {
   id: string; dossierId: string; attempt: number; technique: string; protocol: string; stage: ApiStage; startedAt: string;
   triggerAt?: string | null; triggerDrug?: string | null; opuAt?: string | null; oocytes?: number | null; transferAt?: string | null; outcome?: string | null; closedAt?: string | null;

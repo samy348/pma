@@ -4,6 +4,7 @@ import {
   LayoutDashboard, CalendarDays, Users, Activity, Syringe, HeartPulse, Baby, Microscope, FlaskConical, Dna,
   Snowflake, ThermometerSnowflake, ScanLine, FileSignature, ShieldAlert, BarChart3, Receipt, UsersRound,
   Smartphone, Search, Bell, Plus, Moon, Sun, Menu, X, CheckCircle2, AlertOctagon, Info, LogOut, Lock,
+  BellRing,
 } from 'lucide-react';
 import { useApp, ROLES, type Role } from '../lib/store';
 import { useAuth } from '../lib/auth';
@@ -43,6 +44,7 @@ const nav: { section: string; items: NavItem[] }[] = [
     { to: '/admin/consentements', label: 'Consentements & devenir', icon: <FileSignature size={16} />, badge: 2, tone: 'warn', roles: ['md', 'emb', 'nurse', 'desk', 'dir'] },
     { to: '/admin/vigilance', label: 'AMP-vigilance', icon: <ShieldAlert size={16} />, roles: ['md', 'emb', 'dir'] },
     { to: '/admin/registre', label: 'Registre & qualité ABM', icon: <BarChart3 size={16} />, roles: ['md', 'emb', 'dir'] },
+    { to: '/admin/rappels', label: 'Rappels SMS & WhatsApp', icon: <BellRing size={16} />, roles: ['desk', 'nurse', 'dir', 'md'] },
     { to: '/admin/facturation', label: 'Facturation', icon: <Receipt size={16} />, roles: ['desk', 'dir', 'md'] },
     { to: '/portail', label: 'Portail patient', icon: <Smartphone size={16} /> },
   ] },
@@ -207,7 +209,7 @@ function Toasts() {
 }
 
 /** Écrans déjà reliés à l'API. */
-const CONNECTED = ['/patients', '/stimulation', '/agenda', '/admin/facturation', '/admin/consentements', '/labo/cryobanque', '/bloc', '/hcg', '/labo/embryologie', '/labo/temoin', '/grossesse', '/labo/andrologie', '/admin/vigilance', '/admin/registre', '/staff', '/labo/pgt', '/labo/decongelation', '/portail'];
+const CONNECTED = ['/patients', '/stimulation', '/agenda', '/admin/facturation', '/admin/consentements', '/labo/cryobanque', '/bloc', '/hcg', '/labo/embryologie', '/labo/temoin', '/grossesse', '/labo/andrologie', '/admin/vigilance', '/admin/registre', '/staff', '/labo/pgt', '/labo/decongelation', '/admin/rappels', '/portail'];
 
 export default function Layout() {
   const { dark, setDark, requestWitness } = useApp();

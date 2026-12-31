@@ -13,17 +13,25 @@ datasource db {
 // ───────────────────────── Établissements & utilisateurs ─────────────────────────
 
 model Clinic {
-  id             String   @id @default(cuid())
-  name           String
-  country        String   @default("HT")
-  currency       Currency @default(HTG)
-  timezone       String   @default("America/Port-au-Prince")
-  locale         String   @default("fr-HT")
+  id               String   @id @default(cuid())
+  name             String
+  country          String   @default("HT")
+  currency         Currency @default(HTG)
+  timezone         String   @default("America/Port-au-Prince")
+  locale           String   @default("fr-HT")
   /// Délai de réflexion (jours) avant confirmation d'un arrêt de conservation ou d'un don. À fixer selon le cadre légal applicable.
-  reflectionDays Int      @default(90)
-  address        String?
-  phone          String?
-  createdAt      DateTime @default(now())
+  reflectionDays   Int      @default(90)
+  /// Rappels SMS / WhatsApp aux patientes
+  remindersEnabled Boolean  @default(true)
+  /// Heure locale d'envoi des rappels de rendez-vous, la veille
+  reminderEveHour  Int      @default(18)
+  /// Heure locale de l'injection quotidienne de stimulation
+  injectionHour    Int      @default(20)
+  /// Mode discret : aucun détail médical dans le message (téléphone partagé)
+  reminderDiscreet Boolean  @default(false)
+  address          String?
+  phone            String?
+  createdAt        DateTime @default(now())
 
   users         User[]
   patients      Patient[]
@@ -92,22 +100,25 @@ enum Sex {
 }
 
 model Patient {
-  id         String   @id @default(cuid())
-  clinicId   String
-  clinic     Clinic   @relation(fields: [clinicId], references: [id])
-  firstName  String
-  lastName   String
-  birthDate  DateTime @db.Date
-  sex        Sex
-  bloodGroup String?
-  phone      String?
-  email      String?
+  id              String          @id @default(cuid())
+  clinicId        String
+  clinic          Clinic          @relation(fields: [clinicId], references: [id])
+  firstName       String
+  lastName        String
+  birthDate       DateTime        @db.Date
+  sex             Sex
+  bloodGroup      String?
+  phone           String?
+  email           String?
   /// Pièce d'identité : CIN / NIF (Haïti), passeport…
-  idDocType  String?
-  idDocNo    String?
-  address    String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  idDocType       String?
+  idDocNo         String?
+  address         String?
+  /// Canal des rappels choisi par la personne, et langue des messages
+  reminderChannel ReminderChannel @default(SMS)
+  lang            String          @default("ht")
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
   asWoman       Dossier[]      @relation("woman")
   asPartner     Dossier[]      @relation("partner")
@@ -939,4 +950,59 @@ model Thaw {
 
   @@index([clinicId, startedAt])
   @@index([cycleId])
+}
+
+// ───────────────────────── Rappels SMS / WhatsApp ─────────────────────────
+// Générés à partir de l'agenda et des cycles (rendez-vous, injections, déclenchement, β-hCG),
+// envoyés par la passerelle configurée ; chaque message est conservé (traçabilité).
+
+enum ReminderChannel {
+  SMS
+  WHATSAPP
+  AUCUN
+}
+
+enum ReminderKind {
+  RDV
+  INJECTION
+  DECLENCHEMENT
+  HCG
+}
+
+enum ReminderStatus {
+  PLANIFIE
+  EN_COURS
+  ENVOYE
+  ECHEC
+  ANNULE
+  /// Non envoyable : pas de numéro, ou rappels refusés par la personne
+  IGNORE
+}
+
+model Reminder {
+  id          String           @id @default(cuid())
+  clinicId    String
+  /// Clé de déduplication : type, source et horaire de l'événement
+  key         String
+  kind        ReminderKind
+  patientId   String
+  dossierId   String?
+  sourceId    String
+  eventAt     DateTime
+  scheduledAt DateTime
+  channel     ReminderChannel
+  to          String?
+  body        String
+  status      ReminderStatus   @default(PLANIFIE)
+  attempts    Int              @default(0)
+  error       String?
+  sentAt      DateTime?
+  /// Canal réellement utilisé (repli SMS si WhatsApp n'est pas configuré)
+  sentVia     ReminderChannel?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([clinicId, key])
+  @@index([clinicId, status, scheduledAt])
+  @@index([patientId])
 }

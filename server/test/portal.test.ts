@@ -76,6 +76,17 @@ describe('Portail patient : contenu et cloisonnement', () => {
     expect(logged).toBeGreaterThan(0);
   });
 
+  it('la patiente choisit le canal de ses rappels ; la langue du portail est celle des messages', async () => {
+    const p = api(await patientLogin());
+    const r = await p.patch('/portal/me', { locale: 'fr', reminderChannel: 'WHATSAPP' });
+    expect(r.body).toEqual({ locale: 'fr', reminderChannel: 'WHATSAPP' });
+    expect((await p.get('/portal/overview')).body.patient.reminderChannel).toBe('WHATSAPP');
+    const fab = await prisma.patient.findFirstOrThrow({ where: { firstName: 'Fabienne', lastName: 'Charles' } });
+    expect([fab.reminderChannel, fab.lang]).toEqual(['WHATSAPP', 'fr']);
+    expect((await p.patch('/portal/me', { reminderChannel: 'FAX' })).status).toBe(400);
+    await p.patch('/portal/me', { locale: 'ht', reminderChannel: 'SMS' });
+  });
+
   it('un jeton patient n’ouvre aucune route du personnel', async () => {
     const token = await patientLogin();
     expect(token).toBeTruthy();

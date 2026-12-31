@@ -193,3 +193,23 @@ export function Portal() {
     </div>
   );
 }
+
+// ===================== RAPPELS (démonstration) =====================
+export function RappelsDemo() {
+  const rows = [
+    { when: 'Veille · 18:00', who: 'Fabienne Charles', kind: 'Rendez-vous', ch: 'WhatsApp', text: 'Nou raple w randevou ou (ponksyon) demen a 08:00. Vini san manje.' },
+    { when: "Aujourd'hui · 19:00", who: 'Marie-Ange Pierre', kind: 'Injection', ch: 'SMS', text: 'Pa bliye piki 225 UI ou a 20:00.' },
+    { when: "Aujourd'hui · 21:30", who: 'Fabienne Charles', kind: 'Déclenchement', ch: 'WhatsApp', text: 'Piki deklanchman (Ovitrelle) jodi a a 22:30 jis.' },
+  ];
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Rappels SMS & WhatsApp" subtitle="Rendez-vous, injections, déclenchement et β-hCG : générés automatiquement depuis l'agenda et les cycles" />
+      <Alert tone="info" title="Version de démonstration">Avec le serveur, les rappels partent réellement par SMS ou WhatsApp (passerelle Twilio).</Alert>
+      <Card title="À venir" bodyClass="p-0">
+        <Table head={['Envoi', 'Personne', 'Rappel', 'Canal', 'Message']}>
+          {rows.map((r) => <tr key={r.text}><Td className="num">{r.when}</Td><Td>{r.who}</Td><Td>{r.kind}</Td><Td><Badge tone={r.ch === 'SMS' ? 'info' : 'good'}>{r.ch}</Badge></Td><Td className="text-[12px]">{r.text}</Td></tr>)}
+        </Table>
+      </Card>
+    </div>
+  );
+}

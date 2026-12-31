@@ -34,3 +34,23 @@ export async function clinicTz(clinicId: string) {
   }
   return cache.get(clinicId)!;
 }
+
+/** Instant UTC correspondant à l'heure locale `hour:minute` du jour `ymd` dans le fuseau `tz`. */
+export function zonedTime(ymd: string, hour: number, minute: number, tz: string) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const guess = Date.UTC(y, m - 1, d, hour, minute);
+  let t = guess - tzOffset(new Date(guess), tz);
+  t = guess - tzOffset(new Date(t), tz);
+  return new Date(t);
+}
+
+/** Heure locale (0–23) d'un instant dans le fuseau donné. */
+export function localHour(at: Date, tz: string) {
+  return Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', hour: '2-digit' }).format(at));
+}
+
+/** Ajoute `n` jours à une date locale « AAAA-MM-JJ ». */
+export function addYmd(ymd: string, n: number) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
